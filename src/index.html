@@ -151,14 +151,15 @@ function betacf(a,b,x){let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs
     aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+aa/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<3e-14)break}return h}
 function ibeta(x,a,b){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(lgam(a+b)-lgam(a)-lgam(b)+a*Math.log(x)+b*Math.log(1-x));
   return x<(a+1)/(a+b+2)?bt*betacf(a,b,x)/a:1-bt*betacf(b,a,1-x)/b}
-function gammp(a,x){if(x<=0)return 0;if(x<a+1){let ap=a,s=1/a,del=s;for(let n=0;n<500;n++){ap++;del*=x/ap;s+=del;if(Math.abs(del)<Math.abs(s)*1e-14)break}return s*Math.exp(-x+a*Math.log(x)-lgam(a))}
-  let b=x+1-a,c=1e300,d=1/b,h=d;for(let i=1;i<500;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-14)break}
-  return 1-Math.exp(-x+a*Math.log(x)-lgam(a))*h}
+function gser(a,x){let ap=a,s=1/a,del=s;for(let n=0;n<1000;n++){ap++;del*=x/ap;s+=del;if(Math.abs(del)<Math.abs(s)*1e-16)break}return s*Math.exp(-x+a*Math.log(x)-lgam(a))}
+function gcf(a,x){let b=x+1-a,c=1e300,d=1/b,h=d;for(let i=1;i<1000;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-16)break}return Math.exp(-x+a*Math.log(x)-lgam(a))*h}
+const gammp=(a,x)=>x<=0?0:(x<a+1?gser(a,x):1-gcf(a,x));
+const gammq=(a,x)=>x<=0?1:(x<a+1?1-gser(a,x):gcf(a,x));
 const pT=(t,df)=>{const x=df/(df+t*t),p=ibeta(x,df/2,.5);return Math.min(1,p)}; // two-sided
 const pF=(f,d1,d2)=>f<=0?1:ibeta(d2/(d2+d1*f),d2/2,d1/2); // upper tail
-const pChi=(x,k)=>1-gammp(k/2,x/2);
+const pChi=(x,k)=>gammq(k/2,x/2);
 function erf(x){const t=1/(1+.3275911*Math.abs(x));const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return x>=0?y:-y}
-const pNormTwo=z=>1-erf(Math.abs(z)/Math.SQRT2);
+const pNormTwo=z=>gammq(.5,z*z/2);
 function qT(p2,df){let lo=0,hi=200;for(let i=0;i<80;i++){const m=(lo+hi)/2;if(pT(m,df)>p2)lo=m;else hi=m}return(lo+hi)/2}
 /* ============ إحصاء أساسي ============ */
 const sum=a=>a.reduce((s,x)=>s+x,0),mean=a=>sum(a)/a.length;
@@ -172,7 +173,7 @@ function pearson(x,y){const mx=mean(x),my=mean(y);let sxy=0,sxx=0,syy=0;for(let 
 function fmt(x,d=3){if(x==null||isNaN(x))return"-";if(!isFinite(x))return x>0?"∞":"-∞";return(Math.abs(x)>=1e7||(Math.abs(x)<1e-4&&x!==0))?x.toExponential(2):(+x.toFixed(d)).toString()}
 function fp(p){if(isNaN(p))return"-";const s=p<0.001?"&lt; 0.001":p.toFixed(3);return `<bdi dir="ltr">${p<0.05?`<span class="sig">${s}</span>`:s}</bdi>`}
 function tbl(head,body){return`<table class="res"><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${body.map(r=>"<tr>"+r.map(c=>`<td>${c}</td>`).join("")+"</tr>").join("")}</table>`}
-function show(title,html){const o=$("out");if(o.querySelector(".empty"))o.innerHTML="";const d=document.createElement("div");d.className="blk";d.innerHTML=`<h3>${title}</h3>${html}`;o.prepend(d);o.parentElement.scrollTop=0}
+function show(title,html,data){window.LAST=data;const o=$("out");if(o.querySelector(".empty"))o.innerHTML="";const d=document.createElement("div");d.className="blk";d.innerHTML=`<h3>${title}</h3>${html}`;o.prepend(d);o.parentElement.scrollTop=0}
 
 /* ============ الحوارات ============ */
 const nameOpts=(f,multi)=>cols.map((c,i)=>f(i)?`<option value="${i}">${esc(c.name)}</option>`:"").join("");
@@ -189,14 +190,14 @@ const specs={
 };
 let cur=null;
 function dlg(k){cur=k;const s=specs[k];let h=`<h3>${s.t}</h3>`;
-  for(const f of s.f){const [id,lab,opts,multi,def]=f;h+=`<label>${lab}</label>`;
+  for(const f of s.f){const [id,lab,opts,multi,def,kind]=f;if(kind==="chk"){h+=`<label style="font-weight:400"><input type="checkbox" id="f_${id}" ${def?"checked":""}> ${lab}</label>`;continue}h+=`<label>${lab}</label>`;
     if(opts===null)h+=`<input type="text" id="f_${id}" value="${def||""}">`;
     else h+=`<select id="f_${id}" ${multi?"multiple":""}>${opts()}</select>`}
   h+=`<div class="row"><button class="pri" onclick="go()">تنفيذ</button><button onclick="closeD()">إلغاء</button></div>`;
   $("box").innerHTML=h;$("dlg").classList.add("on")}
 function closeD(){$("dlg").classList.remove("on");$("box").style.width=""}
-function go(){const s=specs[cur],a={};for(const f of s.f){const el=$("f_"+f[0]);a[f[0]]=f[3]?[...el.selectedOptions].map(o=>+o.value):(el.value===""?null:(/^\d+$/.test(el.value)&&el.tagName=="SELECT"?+el.value:el.value))}
-  closeD();try{s.run(a)}catch(e){show("خطأ",`<p>${esc(e.message)}</p>`)}}
+function go(){const s=specs[cur],a={};for(const f of s.f){const el=$("f_"+f[0]);if(f[5]==="chk"){a[f[0]]=el.checked;continue}a[f[0]]=f[3]?[...el.selectedOptions].map(o=>+o.value):(el.value===""?null:(/^\d+$/.test(el.value)&&el.tagName=="SELECT"?+el.value:el.value))}
+  closeD();runWrapped(s,a)}
 $("dlg").addEventListener("mousedown",e=>{if(e.target.id=="dlg")closeD()});
 const nm=i=>esc(cols[i].name);
 function need(c,msg){if(!c)throw new Error(msg)}
@@ -511,7 +512,7 @@ $("fi").onchange=e=>{const f=e.target.files[0];if(f)handleFile(f);e.target.value
 function download(bytes,name,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type}));a.download=name;a.click()}
 function saveSav(){try{const r=buildSav();download(r.bytes,(meta.fname||"data")+".sav","application/octet-stream");
   show("تم حفظ ملف SPSS",`<p>${esc((meta.fname||"data")+".sav")} (${(r.bytes.length/1024).toFixed(1)} KB) غير مضغوط، ترميز UTF-8.</p>`+(r.warn.length?`<p class="note">تنبيهات: ${r.warn.map(esc).join("؛ ")}</p>`:""))}catch(e){show("خطأ في الحفظ",`<p>${esc(e.message)}</p>`)}}
-function toggleLabels(){meta.showLabels=!meta.showLabels;render();$("tl").textContent=meta.showLabels?"عرض القيم":"عرض التسميات"}
+function toggleLabels(){meta.showLabels=!meta.showLabels;render()}
 /* ============ نافذة المتغيرات ============ */
 const MEAS={1:"اسمي",2:"ترتيبي",3:"كمّي"};
 function vlToText(vl){return vl?Object.entries(vl).map(([k,v])=>k+"="+v).join(" ; "):""}
@@ -539,6 +540,727 @@ function runKW(a){need(a.y!=null&&a.g!=null,"اختر المتغير التاب�
   show("اختبار كروسكال-واليس",tbl(["المجموعة","N","متوسط الرتب"],rows2)+tbl(["H","df","p"],[[fmt(H),gs.length-1,fp(p)]]))}
 specs.mw={t:"اختبار مان-ويتني (لا معلمي)",f:[["y","المتغير التابع",numO],["g","متغير التجميع (قيمتان)",catO]],run:runMW};
 specs.kw={t:"اختبار كروسكال-واليس (لا معلمي)",f:[["y","المتغير التابع",numO],["g","العامل (المجموعات)",catO]],run:runKW};
+
+/* ============ مكتبة رياضية إضافية ============ */
+const pNorm=z=>z>=0?1-0.5*gammq(.5,z*z/2):0.5*gammq(.5,z*z/2);
+const pNormUp=z=>z>=0?0.5*gammq(.5,z*z/2):1-0.5*gammq(.5,z*z/2);
+function qnorm(p){if(p<=0)return-Infinity;if(p>=1)return Infinity;let lo=-40,hi=40;
+  const a=[-3.969683028665376e1,2.209460984245205e2,-2.759285104469687e2,1.383577518672690e2,-3.066479806614716e1,2.506628277459239],
+   b=[-5.447609879822406e1,1.615858368580409e2,-1.556989798598866e2,6.680131188771972e1,-1.328068155288572e1],
+   c=[-7.784894002430293e-3,-3.223964580411365e-1,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
+   d=[7.784695709041462e-3,3.224671290700398e-1,2.445134137142996,3.754408661907416];let x;
+  if(p<0.02425){const q=Math.sqrt(-2*Math.log(p));x=(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+  else if(p>1-0.02425){const q=Math.sqrt(-2*Math.log(1-p));x=-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+  else{const q=p-.5,r=q*q;x=(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)}
+  for(let i=0;i<3;i++){const e=pNorm(x)-p,u=e*Math.sqrt(2*Math.PI)*Math.exp(x*x/2);x-=u/(1+x*u/2)}return x}
+function bisect(f,lo,hi,it=100){let flo=f(lo);for(let i=0;i<it;i++){const m=(lo+hi)/2,fm=f(m);if((fm>0)===(flo>0)){lo=m;flo=fm}else hi=m}return(lo+hi)/2}
+const qChi=(p,k)=>bisect(x=>pChi(x,k)-(1-p),1e-9,k+60*Math.sqrt(2*k)+100);   // p-quantile
+const qF=(p,d1,d2)=>bisect(x=>pF(x,d1,d2)-(1-p),1e-9,1e4);
+/* تكامل غاوس-ليجندر */
+const GL=(()=>{const n=16,x=[],w=[];for(let i=0;i<n;i++){let z=Math.cos(Math.PI*(i+.75)/(n+.5)),pp;for(let it=0;it<100;it++){let p1=1,p2=0;for(let j=0;j<n;j++){const p3=p2;p2=p1;p1=((2*j+1)*z*p2-j*p3)/(j+1)}pp=n*(z*p1-p2)/(z*z-1);const z1=z;z=z1-p1/pp;if(Math.abs(z-z1)<1e-15)break}x.push(z);w.push(2/((1-z*z)*pp*pp))}return{x,w}})();
+function integ(f,a,b,panels=1){let s=0;const h=(b-a)/panels;for(let p=0;p<panels;p++){const lo=a+p*h,m=lo+h/2,hh=h/2;for(let i=0;i<GL.x.length;i++)s+=GL.w[i]*f(m+hh*GL.x[i])*hh}return s}
+function rangeCdf(w,k){if(w<=0)return 0;return k*integ(z=>Math.exp(-z*z/2)/Math.sqrt(2*Math.PI)*Math.pow(Math.max(0,pNorm(z)-pNorm(z-w)),k-1),-9,9,6)}
+function ptukey(q,k,df){if(q<=0)return 0;if(df>5000)return rangeCdf(q,k);
+  const lc=(df/2)*Math.log(df/2)-lgam(df/2)+Math.log(2);let sU=1;while(pChi(df*sU*sU,df)>1e-12)sU*=1.5;
+  const dens=s=>Math.exp(lc+(df-1)*Math.log(s)-df*s*s/2);return integ(s=>s<=0?0:dens(s)*rangeCdf(q*s,k),0,sU,24)}
+const qtukey=(p,k,df)=>bisect(q=>ptukey(q,k,df)-p,0.01,60,45);
+/* ============ اختبارات الطبيعية ============ */
+function poly(c,x){let r=0,p=1;for(const v of c){r+=v*p;p*=x}return r}
+function shapiro(x0){const x=[...x0].sort((a,b)=>a-b),n=x.length;if(n<3)return{W:NaN,p:NaN};
+  const nn2=Math.floor(n/2),m=[];for(let i=1;i<=n;i++)m.push(qnorm((i-.375)/(n+.25)));
+  const summ2=sum(m.map(v=>v*v)),ss=Math.sqrt(summ2),a=new Array(n+1).fill(0);let W;
+  if(n===3){a[1]=-Math.SQRT1_2;a[3]=Math.SQRT1_2;a[2]=0}else{
+    const rsn=1/Math.sqrt(n),an=poly([0,0.221157,-0.147981,-2.07119,4.434685,-2.706056],rsn)+m[n-1]/ss;let fac,i1;
+    if(n>5){i1=3;const an1=poly([0,0.042981,-0.293762,-1.752461,5.682633,-3.582633],rsn)+m[n-2]/ss;
+      fac=Math.sqrt((summ2-2*m[n-1]**2-2*m[n-2]**2)/(1-2*an*an-2*an1*an1));a[n-1]=an1;a[2]=-an1}
+    else{i1=2;fac=Math.sqrt((summ2-2*m[n-1]**2)/(1-2*an*an))}
+    a[n]=an;a[1]=-an;for(let i=i1;i<=nn2;i++){a[i]=m[i-1]/fac;a[n+1-i]=-a[i]}}
+  const mx=mean(x);let num=0,den=0;for(let i=0;i<n;i++){num+=a[i+1]*x[i];den+=(x[i]-mx)**2}
+  if(den===0)return{W:1,p:1};W=num*num/den;if(W>1)W=1;
+  let p;if(n===3){p=Math.max(0,6/Math.PI*(Math.asin(Math.sqrt(W))-Math.PI/3))}
+  else if(n<=11){const g=-2.273+.459*n,mm=poly([0.544,-0.39978,0.025054,-6.714e-4],n),s=Math.exp(poly([1.3822,-0.77857,0.062767,-0.0020322],n));
+    const y=-Math.log(g-Math.log(1-W));p=pNormUp((y-mm)/s)}
+  else{const xl=Math.log(n),mm=poly([-1.5861,-0.31082,-0.083751,0.0038915],xl),s=Math.exp(poly([-0.4803,-0.082676,0.0030302],xl));p=pNormUp((Math.log(1-W)-mm)/s)}
+  return{W,p}}
+function lilliefors(x0){const x=[...x0].sort((a,b)=>a-b),n=x.length,m=mean(x),s=sd(x);let D=0;
+  for(let i=0;i<n;i++){const F=pNorm((x[i]-m)/s);D=Math.max(D,F-i/n,(i+1)/n-F)}
+  let kd=D,nd=n;if(n>100){kd=D*Math.pow(n/100,.49);nd=100}
+  let p=Math.exp(-7.01256*kd*kd*(nd+2.78019)+2.99587*kd*Math.sqrt(nd+2.78019)-.122119+.974598/Math.sqrt(nd)+1.67997/nd);
+  if(p>0.1){const K=(Math.sqrt(n)-.01+.85/Math.sqrt(n))*D;
+    if(K<=.302)p=1;else if(K<=.5)p=2.76773-19.828315*K+80.709644*K**2-138.55152*K**3+81.218052*K**4;
+    else if(K<=.9)p=-4.901232+40.662806*K-97.490286*K**2+94.029866*K**3-32.355711*K**4;
+    else if(K<=1.31)p=6.198765-19.558097*K+23.186922*K**2-12.234627*K**3+2.423045*K**4;else p=0}
+  return{D,p:Math.min(1,Math.max(0,p)),n}}
+function trimMean(x,pr){const s=[...x].sort((a,b)=>a-b),k=Math.floor(s.length*pr);return mean(s.slice(k,s.length-k))}
+function seSkew(n){return Math.sqrt(6*n*(n-1)/((n-2)*(n+1)*(n+3)))}
+function seKurt(n){return 2*seSkew(n)*Math.sqrt((n*n-1)/((n-3)*(n+5)))}
+/* ============ جداول تقاطعية ============ */
+function lchoose(n,k){return lgam(n+1)-lgam(k+1)-lgam(n-k+1)}
+function hyperP(a,r1,r2,c1){return Math.exp(lchoose(r1,a)+lchoose(r2,c1-a)-lchoose(r1+r2,c1))}
+function fisher2(O){const r1=O[0][0]+O[0][1],r2=O[1][0]+O[1][1],c1=O[0][0]+O[1][0],lo=Math.max(0,c1-r2),hi=Math.min(r1,c1),po=hyperP(O[0][0],r1,r2,c1);let p=0;
+  for(let a=lo;a<=hi;a++){const q=hyperP(a,r1,r2,c1);if(q<=po*(1+1e-7))p+=q}return Math.min(1,p)}
+function crossCore(A,B,keysA,keysB){const O=keysA.map(a=>keysB.map(b=>0));A.forEach((a,i)=>O[keysA.indexOf(a)][keysB.indexOf(B[i])]++);
+  const rt=O.map(sum),ct=keysB.map((_,j)=>sum(O.map(r=>r[j]))),N=sum(rt),E=O.map((r,i)=>r.map((_,j)=>rt[i]*ct[j]/N));
+  let chi=0,G=0,low=0;O.forEach((r,i)=>r.forEach((o,j)=>{const e=E[i][j];chi+=(o-e)**2/e;if(o>0)G+=2*o*Math.log(o/e);if(e<5)low++}));
+  const df=(keysA.length-1)*(keysB.length-1),mn=Math.min(keysA.length,keysB.length)-1,res={O,E,rt,ct,N,chi,G,df,p:pChi(chi,df),pG:pChi(G,df),low,cells:keysA.length*keysB.length,V:Math.sqrt(chi/(N*mn)),C:Math.sqrt(chi/(chi+N))};
+  if(keysA.length===2&&keysB.length===2){let yc=0;O.forEach((r,i)=>r.forEach((o,j)=>{yc+=(Math.max(0,Math.abs(o-E[i][j])-.5))**2/E[i][j]}));res.yates=yc;res.pYates=pChi(yc,1);res.pFisher=fisher2(O);
+    res.phi=(O[0][0]*O[1][1]-O[0][1]*O[1][0])/Math.sqrt(rt[0]*rt[1]*ct[0]*ct[1])}
+  if(keysA.length===keysB.length){let po=0,pe=0;O.forEach((r,i)=>{po+=r[i]/N;pe+=rt[i]*ct[i]/(N*N)});res.kappa=(po-pe)/(1-pe);
+    const k=res.kappa;let a1=0;for(let i=0;i<O.length;i++)a1+=O[i][i]/N*(1-(rt[i]/N+ct[i]/N)*(1-k))**2;
+    let a2=0;for(let i=0;i<O.length;i++)for(let j=0;j<O.length;j++)if(i!==j)a2+=O[i][j]/N*(ct[i]/N+rt[j]/N)**2;
+    const a3=(k-pe*(1-k))**2;res.kappaSE=Math.sqrt((a1+(1-k)**2*a2-a3)/(N*(1-pe)**2));res.kappaZ=k/res.kappaSE;res.kappaP=pNormTwo(res.kappaZ)}
+  const na=keysA.map(Number),nb=keysB.map(Number);if(na.every(v=>!isNaN(v))&&nb.every(v=>!isNaN(v))){const xs=[],ys=[];A.forEach((a,i)=>{xs.push(+a);ys.push(+B[i])});const r=pearson(xs,ys);res.lbl=(N-1)*r*r;res.pLbl=pChi(res.lbl,1);res.r=r}
+  return res}
+function runCross(a){need(a.a!=null&&a.b!=null&&a.a!=a.b,"اختر متغيرين مختلفين (الصفوف والأعمدة)");const A=[],B=[];
+  rows.forEach(r=>{const p=r[+a.a],q=r[+a.b];if(!isMissCell(+a.a,p)&&!isMissCell(+a.b,q)){A.push(String(p));B.push(String(q))}});
+  const srt=(i,arr)=>[...new Set(arr)].sort((p,q)=>isNum(i)?num(p)-num(q):String(p).localeCompare(q,"ar"));
+  const ka=srt(+a.a,A),kb=srt(+a.b,B);need(ka.length>1&&kb.length>1,"كل متغير يحتاج قيمتين مختلفتين على الأقل");const R=crossCore(A,B,ka,kb);R.keysA=ka;R.keysB=kb;
+  const f=(x,d=1)=>fmt(x,d);let body=[];
+  ka.forEach((k,i)=>{const mk=(lbl,fn)=>body.push([lbl].concat(kb.map((_,j)=>fn(i,j)),[fn(i,-1)]));
+    const cell=(j)=>R.O[i][j];
+    const parts=[["العدد",(i,j)=>j<0?R.rt[i]:R.O[i][j]]];if(a.exp)parts.push(["المتوقع",(i,j)=>j<0?f(R.rt[i],1):f(R.E[i][j],1)]);
+    if(a.rp)parts.push(["% من الصف",(i,j)=>f((j<0?R.rt[i]:R.O[i][j])/R.rt[i]*100)]);if(a.cp)parts.push(["% من العمود",(i,j)=>f((j<0?R.rt[i]:R.O[i][j])/(j<0?R.N:R.ct[j])*100)]);
+    if(a.tp)parts.push(["% من الكل",(i,j)=>f((j<0?R.rt[i]:R.O[i][j])/R.N*100)]);if(a.res)parts.push(["البواقي المعيارية",(i,j)=>j<0?"":f((R.O[i][j]-R.E[i][j])/Math.sqrt(R.E[i][j]),2)]);
+    body.push([`<b>${esc(lab(+a.a,k))}</b>`].concat(kb.map((_,j)=>parts.map(p=>(parts.length>1?`<small>${p[0]}</small> `:"")+p[1](i,j)).join("<br>")),[parts.map(p=>(parts.length>1?`<small>${p[0]}</small> `:"")+p[1](i,-1)).join("<br>")]))});
+  const tot=[ "<b>المجموع</b>"].concat(kb.map((_,j)=>R.ct[j]+(a.cp?"<br>100%":"")),[R.N]);body.push(tot);
+  let h=`<p>الصفوف: <b>${nm(+a.a)}</b>، الأعمدة: <b>${nm(+a.b)}</b>، N = ${R.N}</p>`+tbl([nm(+a.a)+" \\ "+nm(+a.b)].concat(kb.map(k=>esc(lab(+a.b,k))),["المجموع"]),body);
+  const T=[["كاي تربيع بيرسون",f(R.chi,3),R.df,fp(R.p)],["نسبة الترجيح (G)",f(R.G,3),R.df,fp(R.pG)]];
+  if(R.yates!=null){T.push(["تصحيح الاستمرارية (Yates)",f(R.yates,3),1,fp(R.pYates)]);T.push(["اختبار فيشر الدقيق (ثنائي الطرف)","","",fp(R.pFisher)])}
+  if(R.lbl!=null)T.push(["الارتباط الخطي (Linear-by-Linear)",f(R.lbl,3),1,fp(R.pLbl)]);
+  h+=`<b>اختبارات كاي تربيع</b>`+tbl(["الاختبار","القيمة","df","p"],T);
+  const M=[];if(R.phi!=null)M.push(["فاي (φ)",f(R.phi,3),""]);M.push(["V كرامر",f(R.V,3),fp(R.p)],["معامل التوافق",f(R.C,3),fp(R.p)]);if(R.kappa!=null)M.push(["كابا (Cohen)",f(R.kappa,3),fp(R.kappaP)+` (SE ${f(R.kappaSE,3)})`]);
+  h+=`<b>مقاييس الارتباط</b>`+tbl(["المقياس","القيمة","p"],M);
+  if(R.low)h+=`<p class="note">تنبيه: ${R.low} خلية (${f(R.low/R.cells*100,0)}%) قيمتها المتوقعة أقل من 5.</p>`;
+  show("الجداول التقاطعية (Crosstabs)",h,R)}
+/* ============ ANOVA مع مقارنات بعدية ============ */
+function anovaCore(gs){const all=gs.flat(),N=all.length,k=gs.length,gm=mean(all);
+  const ssb=sum(gs.map(g=>g.length*(mean(g)-gm)**2)),ssw=sum(gs.map(g=>sum(g.map(v=>(v-mean(g))**2)))),dfb=k-1,dfw=N-k,F=(ssb/dfb)/(ssw/dfw);
+  const ns=gs.map(g=>g.length),vs=gs.map(varS),ms=gs.map(mean);
+  const w=ns.map((n,i)=>n/vs[i]),sw=sum(w),mw=sum(w.map((x,i)=>x*ms[i]))/sw,tmp=sum(w.map((x,i)=>(1-x/sw)**2/(ns[i]-1)));
+  const Fw=(sum(w.map((x,i)=>x*(ms[i]-mw)**2))/(k-1))/(1+2*(k-2)/(k*k-1)*tmp),dfw2=(k*k-1)/(3*tmp);
+  const c=ns.map((n,i)=>(1-n/N)*vs[i]),Fbf=ssb/sum(c),dfbf=(sum(c)**2)/sum(c.map((x,i)=>x*x/(ns[i]-1)));
+  return{ssb,ssw,dfb,dfw,F,p:pF(F,dfb,dfw),ns,vs,ms,N,k,eta:ssb/(ssb+ssw),Fw,dfw2,pW:pF(Fw,k-1,dfw2),Fbf,dfbf,pBF:pF(Fbf,k-1,dfbf)}}
+function posthoc(gs,A,method){const out=[],k=gs.length,m=k*(k-1)/2,mse=A.ssw/A.dfw,qc=method==="tukey"?qtukey(.95,k,A.dfw):null;
+  for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){const d=A.ms[i]-A.ms[j];let p,lo,hi,se;
+    if(method==="gh"){se=Math.sqrt(A.vs[i]/A.ns[i]+A.vs[j]/A.ns[j]);const df=se**4/((A.vs[i]/A.ns[i])**2/(A.ns[i]-1)+(A.vs[j]/A.ns[j])**2/(A.ns[j]-1)),q=Math.abs(d)/(se/Math.SQRT2);p=1-ptukey(q,k,df);const qq=qtukey(.95,k,df);lo=d-qq*se/Math.SQRT2;hi=d+qq*se/Math.SQRT2}
+    else{se=Math.sqrt(mse*(1/A.ns[i]+1/A.ns[j]));const t=d/se;
+      if(method==="tukey"){p=1-ptukey(Math.abs(d)/(se/Math.SQRT2),k,A.dfw);lo=d-qc*se/Math.SQRT2;hi=d+qc*se/Math.SQRT2}
+      else if(method==="scheffe"){const Fv=t*t/(k-1);p=pF(Fv,k-1,A.dfw);const cr=Math.sqrt((k-1)*qF(.95,k-1,A.dfw))*se;lo=d-cr;hi=d+cr}
+      else{const pr=pT(t,A.dfw);if(method==="lsd"){p=pr;const tc=qT(.05,A.dfw);lo=d-tc*se;hi=d+tc*se}
+        else if(method==="bonf"){p=Math.min(1,pr*m);const tc=qT(.05/m,A.dfw);lo=d-tc*se;hi=d+tc*se}
+        else{p=1-Math.pow(1-pr,m);const tc=qT(1-Math.pow(.95,1/m),A.dfw);lo=d-tc*se;hi=d+tc*se}}}
+    out.push({i,j,d,se,p:Math.min(1,Math.max(0,p)),lo,hi})}return out}
+const PHN={tukey:"Tukey HSD",scheffe:"Scheffé",lsd:"LSD",bonf:"Bonferroni",sidak:"Šidák",gh:"Games-Howell"};
+function runAnova2(a){need(a.y!=null&&a.g!=null,"اختر المتغير التابع والعامل");const m=groups(+a.y,+a.g);need(m.size>=2,"العامل يجب أن يحتوي مجموعتين على الأقل");
+  const keys=[...m.keys()].sort((p,q)=>isNum(+a.g)?num(p)-num(q):String(p).localeCompare(q,"ar")),gs=keys.map(k=>m.get(k)),A=anovaCore(gs),lev=levene(gs);
+  let h=`<p>المتغير التابع: <b>${nm(+a.y)}</b> حسب <b>${nm(+a.g)}</b></p><b>الإحصاءات الوصفية</b>`+tbl(["المجموعة","N","المتوسط","ع","خطأ معياري","فاصل ثقة 95% للمتوسط","الأدنى","الأعلى"],keys.map((kk,i)=>{const g=gs[i],se=sd(g)/Math.sqrt(g.length),t=qT(.05,g.length-1);return[esc(lab(+a.g,kk)),g.length,fmt(mean(g)),fmt(sd(g)),fmt(se),`[${fmt(mean(g)-t*se)} ; ${fmt(mean(g)+t*se)}]`,fmt(Math.min(...g)),fmt(Math.max(...g))]}))+
+   `<b>جدول ANOVA</b>`+tbl(["المصدر","مجموع المربعات","df","متوسط المربعات","F","p"],[["بين المجموعات",fmt(A.ssb),A.dfb,fmt(A.ssb/A.dfb),fmt(A.F),fp(A.p)],["داخل المجموعات",fmt(A.ssw),A.dfw,fmt(A.ssw/A.dfw),"",""],["الكلي",fmt(A.ssb+A.ssw),A.N-1,"","",""]])+
+   `<p class="note">حجم الأثر η² = ${fmt(A.eta)}. اختبار ليفين لتساوي التباين: F = ${fmt(lev.F)}، p = ${fp(lev.p)}.</p>`;
+  if(a.robust)h+=`<b>اختبارات قوية لتساوي المتوسطات</b>`+tbl(["الاختبار","الإحصائية","df1","df2","p"],[["Welch",fmt(A.Fw),A.dfb,fmt(A.dfw2,2),fp(A.pW)],["Brown-Forsythe",fmt(A.Fbf),A.dfb,fmt(A.dfbf,2),fp(A.pBF)]]);
+  if(a.ph&&a.ph!=="none"&&gs.length>2){const P=posthoc(gs,A,a.ph);A.post=P;h+=`<b>مقارنات بعدية: ${PHN[a.ph]}</b>`+tbl(["المجموعة (I)","المجموعة (J)","فرق المتوسطات","خطأ معياري","p","فاصل ثقة 95%"],P.map(r=>[esc(lab(+a.g,keys[r.i])),esc(lab(+a.g,keys[r.j])),fmt(r.d),fmt(r.se),fp(r.p),`[${fmt(r.lo)} ; ${fmt(r.hi)}]`]))}
+  A.keys=keys;A.lev=lev;show("تحليل التباين الأحادي (ANOVA)",h,A)}
+/* ============ استكشاف / اختبار الطبيعية ============ */
+function qqSvg(x,title){const s=[...x].sort((p,q)=>p-q),n=s.length,m=mean(x),sg=sd(x);const th=s.map((_,i)=>qnorm((i+1-.375)/(n+.25)));const lo=Math.min(th[0],(s[0]-m)/sg),hi=Math.max(th[n-1],(s[n-1]-m)/sg);
+  let sv="";const xl=th[0]-.2,xh=th[n-1]+.2,yl=s[0],yh=s[n-1];sv+=axisY(yl,yh);
+  s.forEach((v,i)=>sv+=`<circle cx="${sx(th[i],xl,xh)}" cy="${sy(v,yl,yh)}" r="3" fill="${pal[0]}" opacity=".75"/>`);
+  sv+=`<line x1="${sx(xl,xl,xh)}" y1="${sy(m+sg*xl,yl,yh)}" x2="${sx(xh,xl,xh)}" y2="${sy(m+sg*xh,yl,yh)}" stroke="${pal[1]}" stroke-width="2"/>`;
+  for(let v=Math.ceil(xl);v<=xh;v++)sv+=`<text x="${sx(v,xl,xh)}" y="${H-PB+14}" font-size="11" text-anchor="middle">${v}</text>`;
+  return svg(sv,"Q-Q: "+title,"الكمّيات النظرية","الكمّيات المشاهدة")}
+function histSvg(x,title){const v=x,k=Math.max(5,Math.ceil(Math.log2(v.length)+1)),lo=Math.min(...v),hi=Math.max(...v),w=(hi-lo)/k||1,c=new Array(k).fill(0);v.forEach(z=>c[Math.min(k-1,Math.floor((z-lo)/w))]++);const mx=Math.max(...c);
+  let s=axisY(0,mx);c.forEach((n,i)=>{const x0=sx(lo+i*w,lo,hi),x1=sx(lo+(i+1)*w,lo,hi),y=sy(n,0,mx);s+=`<rect x="${x0+1}" y="${y}" width="${x1-x0-2}" height="${H-PB-y}" fill="${pal[0]}" opacity=".85"/>`;if(i%Math.ceil(k/8)==0)s+=`<text x="${x0}" y="${H-PB+14}" font-size="11" text-anchor="middle">${fmt(lo+i*w,2)}</text>`});
+  return svg(s,"مدرج تكراري: "+title,title,"التكرار")}
+function runExplore(a){need(a.v.length,"اختر متغيرا رقميا");let h="",R=[];
+  for(const i of a.v){const sets=[];if(a.g!=null&&a.g!==""){const m=groups(i,+a.g);[...m.keys()].sort().forEach(k=>sets.push([lab(+a.g,k),m.get(k)]))}else sets.push(["",numCol(i).filter(v=>!isNaN(v))]);
+    for(const [gl,x] of sets){if(x.length<3)continue;const n=x.length,mu=mean(x),s=sd(x),se=s/Math.sqrt(n),t=qT(.05,n-1),sk=skew(x),ku=kurt(x),sw=shapiro(x),lf=lilliefors(x);
+      const o={var:cols[i].name,group:gl,n,mean:mu,sd:s,se,median:quant(x,.5),trim5:trimMean(x,.05),skew:sk,kurt:ku,sw,lf};R.push(o);
+      const title=nm(i)+(gl?" - "+esc(gl):"");
+      h+=`<b>${title}</b>`+tbl(["الإحصائية","القيمة","خطأ معياري"],[["المتوسط",fmt(mu),fmt(se)],["فاصل ثقة 95% للمتوسط (أدنى)",fmt(mu-t*se),""],["فاصل ثقة 95% للمتوسط (أعلى)",fmt(mu+t*se),""],["المتوسط المشذب 5%",fmt(o.trim5),""],["الوسيط",fmt(o.median),""],["التباين",fmt(s*s),""],["الانحراف المعياري",fmt(s),""],["الأدنى",fmt(Math.min(...x)),""],["الأعلى",fmt(Math.max(...x)),""],["المدى",fmt(Math.max(...x)-Math.min(...x)),""],["المدى الربيعي",fmt(quant(x,.75)-quant(x,.25)),""],["الالتواء",fmt(sk),fmt(seSkew(n))],["التفلطح",fmt(ku),fmt(seKurt(n))]])+
+        `<b>اختبارات الطبيعية</b>`+tbl(["الاختبار","الإحصائية","df","p"],[["كولموجروف-سميرنوف (تصحيح ليليفورس)",fmt(lf.D),n,fp(lf.p)],["شابيرو-ويلك",fmt(sw.W),n,fp(sw.p)]]);
+      if(a.plots)h+=`<div style="display:flex;gap:10px;flex-wrap:wrap">${histSvg(x,title)}${qqSvg(x,title)}</div>`}}
+  need(h,"لا توجد بيانات كافية (3 قيم على الأقل)");show("استكشاف واختبار الطبيعية (Explore)",h,R)}
+/* ============ اختبارات لا معلمية إضافية ============ */
+function binomP2(k,n,p0){const pk=Math.exp(lchoose(n,k)+k*Math.log(p0)+(n-k)*Math.log(1-p0));let s=0;for(let i=0;i<=n;i++){const q=Math.exp(lchoose(n,i)+i*Math.log(p0)+(n-i)*Math.log(1-p0));if(q<=pk*(1+1e-7))s+=q}return Math.min(1,s)}
+function pairedVals(yi,zi){const P=[];rows.forEach(r=>{const p=cv(r,yi),q=cv(r,zi);if(!isNaN(p)&&!isNaN(q))P.push([p,q])});return P}
+function runWilcoxon(a){need(a.y!=null&&a.z!=null,"اختر المتغيرين");const P=pairedVals(+a.y,+a.z),d=P.map(p=>p[1]-p[0]).filter(v=>v!==0),ties=P.length-d.length;need(d.length>0,"كل الفروق صفرية");
+  const ab=d.map(Math.abs),rk=ranks(ab);let Wp=0,Wn=0,np=0,nn=0;d.forEach((v,i)=>{if(v>0){Wp+=rk[i];np++}else{Wn+=rk[i];nn++}});const n=d.length,mu=n*(n+1)/4,tc=tieSum(ab);
+  const sg=Math.sqrt(n*(n+1)*(2*n+1)/24-tc/48),z=(Wp-mu)/sg,p=pNormTwo(z),res={Wp,Wn,np,nn,ties,z,p};
+  show("اختبار ويلكوكسون للرتب المُشارة",`<p>${nm(+a.z)} − ${nm(+a.y)}</p>`+tbl(["الرتب","N","متوسط الرتب","مجموع الرتب"],[["سالبة",nn,fmt(nn?Wn/nn:0,2),fmt(Wn,1)],["موجبة",np,fmt(np?Wp/np:0,2),fmt(Wp,1)],["تعادل",ties,"",""]])+tbl(["Z","p (ثنائي الطرف)"],[[fmt(z),fp(p)]])+`<p class="note">تقريب طبيعي مع تصحيح التعادل (بدون تصحيح الاستمرارية، كما في SPSS).</p>`,res)}
+function runSign(a){need(a.y!=null&&a.z!=null,"اختر المتغيرين");const P=pairedVals(+a.y,+a.z);let pos=0,neg=0,ti=0;P.forEach(p=>{if(p[1]>p[0])pos++;else if(p[1]<p[0])neg++;else ti++});const n=pos+neg;need(n>0,"كل الفروق صفرية");const p=binomP2(Math.min(pos,neg),n,.5);
+  show("اختبار الإشارة",tbl(["","N"],[["فروق سالبة",neg],["فروق موجبة",pos],["تعادل",ti]])+tbl(["p (دقيق، ثنائي الطرف)"],[[fp(p)]]),{pos,neg,ties:ti,p})}
+function runBinom(a){need(a.y!=null,"اختر متغيرا");const vals=colVals(+a.y).map(String),keys=[...new Set(vals)].sort();need(keys.length===2,"المتغير يجب أن يحتوي قيمتين فقط");
+  const p0=num(a.p0);need(p0>0&&p0<1,"النسبة المختبَرة بين 0 و 1");const k=vals.filter(v=>v===keys[0]).length,n=vals.length,p=binomP2(k,n,p0);
+  show("اختبار ذي الحدين",tbl(["الفئة","N","النسبة المشاهدة","النسبة المختبَرة","p (دقيق، ثنائي الطرف)"],[[esc(lab(+a.y,keys[0])),k,fmt(k/n),p0,fp(p)],[esc(lab(+a.y,keys[1])),n-k,fmt((n-k)/n),fmt(1-p0),""]]),{k,n,p})}
+function runGOF(a){need(a.y!=null,"اختر متغيرا");const vals=colVals(+a.y).map(String),keys=[...new Set(vals)].sort((p,q)=>isNum(+a.y)?num(p)-num(q):String(p).localeCompare(q,"ar")),n=vals.length,k=keys.length;need(k>1,"فئتان على الأقل");
+  let pr=keys.map(()=>1/k);if(a.exp&&a.exp.trim()){const q=a.exp.split(/[;,\s]+/).filter(Boolean).map(Number);need(q.length===k&&q.every(v=>v>0),`أدخل ${k} نسب موجبة (حسب ترتيب الفئات)`);const s=sum(q);pr=q.map(v=>v/s)}
+  const O=keys.map(kk=>vals.filter(v=>v===kk).length),E=pr.map(p=>p*n),chi=sum(O.map((o,i)=>(o-E[i])**2/E[i])),p=pChi(chi,k-1);
+  show("اختبار كاي تربيع لجودة التوفيق",tbl(["الفئة","المشاهد","المتوقع","الباقي"],keys.map((kk,i)=>[esc(lab(+a.y,kk)),O[i],fmt(E[i],2),fmt(O[i]-E[i],2)]))+tbl(["χ²","df","p"],[[fmt(chi),k-1,fp(p)]]),{chi,df:k-1,p,O,E})}
+function runFriedman(a){need(a.v.length>=3,"اختر ثلاثة متغيرات مرتبطة على الأقل");const k=a.v.length,R=[];
+  rows.forEach(r=>{const v=a.v.map(i=>cv(r,i));if(v.every(x=>!isNaN(x)))R.push(v)});const n=R.length;need(n>1,"لا توجد حالات كاملة");
+  const rs=R.map(ranks),sr=a.v.map((_,j)=>sum(rs.map(r=>r[j])));let tcor=0;R.forEach(r=>{tcor+=tieSum(r)});
+  const chi=(12/(n*k*(k+1))*sum(sr.map(x=>x*x))-3*n*(k+1))/(1-tcor/(n*k*(k*k-1))),p=pChi(chi,k-1);
+  show("اختبار فريدمان",tbl(["المتغير","متوسط الرتب"],a.v.map((i,j)=>[nm(i),fmt(sr[j]/n,3)]))+tbl(["N","χ²","df","p"],[[n,fmt(chi),k-1,fp(p)]]),{chi,df:k-1,p,n,meanRanks:sr.map(x=>x/n)})}
+function runMcNemar(a){need(a.y!=null&&a.z!=null,"اختر متغيرين ثنائيين");const A=[],B=[];rows.forEach(r=>{const p=r[+a.y],q=r[+a.z];if(!isMissCell(+a.y,p)&&!isMissCell(+a.z,q)){A.push(String(p));B.push(String(q))}});
+  const keys=[...new Set(A.concat(B))].sort();need(keys.length===2,"المتغيران يجب أن يحتويا نفس القيمتين فقط");const O=[[0,0],[0,0]];A.forEach((p,i)=>O[keys.indexOf(p)][keys.indexOf(B[i])]++);
+  const b=O[0][1],c=O[1][0],n=b+c,pe=n?binomP2(Math.min(b,c),n,.5):1,chi=n?(Math.abs(b-c)-1)**2/n:0;
+  show("اختبار ماكنمار",tbl([nm(+a.y)+" \\ "+nm(+a.z),esc(lab(+a.z,keys[0])),esc(lab(+a.z,keys[1]))],[[esc(lab(+a.y,keys[0])),O[0][0],O[0][1]],[esc(lab(+a.y,keys[1])),O[1][0],O[1][1]]])+tbl(["N","χ² (مع تصحيح)","p (دقيق)","p (كاي تربيع)"],[[A.length,fmt(chi),fp(pe),fp(pChi(chi,1))]]),{b,c,pExact:pe,chi,pChi:pChi(chi,1)})}
+function ksCdfQ(z){if(z<=0)return 1;if(z<.2)return 1;let s=0;for(let k=1;k<=100;k++){const t=Math.exp(-2*k*k*z*z);s+=(k%2?1:-1)*t;if(t<1e-16)break}return Math.min(1,Math.max(0,2*s))}
+function runKS2(a){need(a.y!=null&&a.g!=null,"اختر المتغير ومتغير التجميع");const m=groups(+a.y,+a.g);need(m.size==2,"متغير التجميع يجب أن يحتوي قيمتين");const [k1,k2]=[...m.keys()],x=m.get(k1),y=m.get(k2),n1=x.length,n2=y.length;
+  const all=[...new Set(x.concat(y))].sort((p,q)=>p-q);let D=0,Dp=0,Dn=0;all.forEach(v=>{const f1=x.filter(t=>t<=v).length/n1,f2=y.filter(t=>t<=v).length/n2;D=Math.max(D,Math.abs(f1-f2));Dp=Math.max(Dp,f1-f2);Dn=Math.max(Dn,f2-f1)});
+  const z=Math.sqrt(n1*n2/(n1+n2))*D,p=ksCdfQ(z);show("اختبار كولموجروف-سميرنوف لعينتين",tbl(["الفروق المطلقة القصوى","الموجبة","السالبة","Z","p (تقريبي)"],[[fmt(D),fmt(Dp),fmt(Dn),fmt(z),fp(p)]])+`<p class="note">المجموعتان: ${esc(lab(+a.g,k1))} (N=${n1}) و ${esc(lab(+a.g,k2))} (N=${n2}).</p>`,{D,z,p})}
+/* ============ الثبات (ألفا كرونباخ) ============ */
+function alphaOf(M){const k=M[0].length,n=M.length,cols_=Array.from({length:k},(_,j)=>M.map(r=>r[j])),tv=varS(M.map(sum)),iv=sum(cols_.map(varS));return{a:k/(k-1)*(1-iv/tv),k,n}}
+function runAlpha(a){need(a.v.length>=2,"اختر متغيرين على الأقل");const M=[];rows.forEach(r=>{const v=a.v.map(i=>cv(r,i));if(v.every(x=>!isNaN(x)))M.push(v)});need(M.length>2,"لا توجد حالات كاملة كافية");
+  const k=a.v.length,A=alphaOf(M),cs=Array.from({length:k},(_,j)=>M.map(r=>r[j])),tot=M.map(sum);
+  const R=sum(cs.flatMap((x,i)=>cs.map((y,j)=>i<j?pearson(x,y):0)))*2/(k*(k-1)),std=k*R/(1+(k-1)*R);
+  const items=a.v.map((i,j)=>{const rest=M.map(r=>sum(r)-r[j]);const ad=k>2?alphaOf(M.map(r=>r.filter((_,q)=>q!==j))).a:NaN;return{name:cols[i].name,mean:mean(cs[j]),sd:sd(cs[j]),rit:pearson(cs[j],rest),adel:ad,mdel:mean(tot)-mean(cs[j]),vdel:varS(rest)}});
+  show("تحليل الثبات (ألفا كرونباخ)",`<p>N الحالات = ${M.length}، عدد البنود = ${k}</p>`+tbl(["ألفا كرونباخ","ألفا على البنود المعيارية","عدد البنود"],[[fmt(A.a),fmt(std),k]])+`<b>إحصاءات البنود</b>`+tbl(["البند","المتوسط","ع","الارتباط المصحح بالمجموع","ألفا عند الحذف"],items.map(t=>[esc(t.name),fmt(t.mean),fmt(t.sd),fmt(t.rit),fmt(t.adel)]))+`<p class="note">المجموع الكلي: متوسط ${fmt(mean(tot))}، ع ${fmt(sd(tot))}.</p>`,{alpha:A.a,std,items,n:M.length})}
+specs.cross={t:"الجداول التقاطعية (Crosstabs)",f:[["a","المتغير في الصفوف",catO],["b","المتغير في الأعمدة",catO],["exp","القيم المتوقعة",null,0,false,"chk"],["rp","% من الصف",null,0,false,"chk"],["cp","% من العمود",null,0,false,"chk"],["tp","% من الكل",null,0,false,"chk"],["res","البواقي المعيارية",null,0,false,"chk"]],run:runCross};
+specs.anova={t:"تحليل التباين الأحادي (ANOVA)",f:[["y","المتغير التابع",numO],["g","العامل (المجموعات)",catO],["ph","المقارنات البعدية",()=>'<option value="none">بدون</option><option value="tukey">Tukey HSD</option><option value="scheffe">Scheffé</option><option value="lsd">LSD</option><option value="bonf">Bonferroni</option><option value="sidak">Šidák</option><option value="gh">Games-Howell (تباين غير متساو)</option>'],["robust","اختبارات Welch و Brown-Forsythe",null,0,false,"chk"]],run:runAnova2};
+specs.explore={t:"استكشاف واختبار الطبيعية (Explore)",f:[["v","المتغيرات الرقمية",numO,1],["g","التجزئة حسب (اختياري)",()=>'<option value="">بدون</option>'+catO()],["plots","رسوم (مدرج وQ-Q)",null,0,true,"chk"]],run:runExplore};
+specs.wilcoxon={t:"ويلكوكسون (عينتان مرتبطتان)",f:[["y","القياس الأول",numO],["z","القياس الثاني",numO]],run:runWilcoxon};
+specs.sign={t:"اختبار الإشارة",f:[["y","القياس الأول",numO],["z","القياس الثاني",numO]],run:runSign};
+specs.binom={t:"اختبار ذي الحدين",f:[["y","المتغير (قيمتان)",catO],["p0","النسبة المختبَرة للفئة الأولى",null,0,"0.5"]],run:runBinom};
+specs.gof={t:"كاي تربيع لجودة التوفيق",f:[["y","المتغير",catO],["exp","النسب المتوقعة بالترتيب (اختياري، مثال: 1;1;2)",null,0,""]],run:runGOF};
+specs.friedman={t:"اختبار فريدمان (عدة عينات مرتبطة)",f:[["v","المتغيرات (3 أو أكثر)",numO,1]],run:runFriedman};
+specs.mcnemar={t:"اختبار ماكنمار",f:[["y","المتغير الأول (قيمتان)",catO],["z","المتغير الثاني (نفس القيمتين)",catO]],run:runMcNemar};
+specs.ks2={t:"كولموجروف-سميرنوف لعينتين",f:[["y","المتغير",numO],["g","متغير التجميع (قيمتان)",catO]],run:runKS2};
+specs.alpha={t:"الثبات (ألفا كرونباخ)",f:[["v","البنود (متغيرات رقمية)",numO,1]],run:runAlpha};
+
+/* ============ جبر خطي ============ */
+const T_=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const mm=(A,B)=>A.map(r=>B[0].map((_,j)=>{let s=0;for(let k=0;k<r.length;k++)s+=r[k]*B[k][j];return s}));
+function minv(A){const n=A.length,M=A.map((r,i)=>[...r,...Array.from({length:n},(_,j)=>i===j?1:0)]);
+  for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;if(Math.abs(M[p][i])<1e-13)throw new Error("المصفوفة منفردة (متغيرات مترابطة تماما أو ثابتة)");[M[i],M[p]]=[M[p],M[i]];const d=M[i][i];for(let c=0;c<2*n;c++)M[i][c]/=d;
+    for(let r=0;r<n;r++)if(r!==i){const f=M[r][i];if(f)for(let c=0;c<2*n;c++)M[r][c]-=f*M[i][c]}}return M.map(r=>r.slice(n))}
+function mdet(A){const n=A.length,M=A.map(r=>[...r]);let d=1;for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;if(Math.abs(M[p][i])<1e-300)return 0;if(p!==i){[M[i],M[p]]=[M[p],M[i]];d=-d}d*=M[i][i];for(let r=i+1;r<n;r++){const f=M[r][i]/M[i][i];for(let c=i;c<n;c++)M[r][c]-=f*M[i][c]}}return d}
+function eigSym(S){const n=S.length,A=S.map(r=>[...r]),V=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));
+  for(let sw=0;sw<100;sw++){let off=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)off+=A[i][j]**2;if(off<1e-22)break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){if(Math.abs(A[p][q])<1e-300)continue;const th=(A[q][q]-A[p][p])/(2*A[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+      for(let k=0;k<n;k++){const akp=A[k][p],akq=A[k][q];A[k][p]=c*akp-s*akq;A[k][q]=s*akp+c*akq}
+      for(let k=0;k<n;k++){const apk=A[p][k],aqk=A[q][k];A[p][k]=c*apk-s*aqk;A[q][k]=s*apk+c*aqk}
+      for(let k=0;k<n;k++){const vkp=V[k][p],vkq=V[k][q];V[k][p]=c*vkp-s*vkq;V[k][q]=s*vkp+c*vkq}}}
+  const idx=A.map((_,i)=>i).sort((a,b)=>A[b][b]-A[a][a]);return{vals:idx.map(i=>A[i][i]),vecs:idx.map(i=>V.map(r=>r[i]))}} // vecs[k] = k-th eigenvector
+function ols(X,y){const Xt=T_(X),XtX=mm(Xt,X),Xi=minv(XtX),b=mm(Xi,Xt.map(r=>[sum(r.map((v,i)=>v*y[i]))])).map(r=>r[0]);const res=y.map((v,i)=>v-sum(b.map((bb,j)=>bb*X[i][j])));return{b,res,sse:sum(res.map(e=>e*e)),Xi}}
+function sseOf(X,y){if(!X[0].length)return sum(y.map(v=>v*v));return ols(X,y).sse}
+/* ============ تحويل المتغيرات الفئوية ============ */
+function levelsOf(ci,idxRows){const v=idxRows.map(r=>String(r[ci]));return[...new Set(v)].sort((p,q)=>isNum(ci)?num(p)-num(q):String(p).localeCompare(q,"ar"))}
+function addVar(name,vals,kind="num"){let n=name,j=2;while(cols.some(c=>c.name===n))n=name+"_"+j++;cols.push({name:n,kind});rows.forEach((r,i)=>r.push(vals[i]==null||(typeof vals[i]==="number"&&isNaN(vals[i]))?"":String(vals[i])));render();return n}
+/* ============ الانحدار الخطي المتعدد (محسَّن) ============ */
+function regCore(Y,Xs){const n=Y.length,k=Xs[0].length+1,X=Xs.map(r=>[1,...r]),f=ols(X,Y),df=n-k,mse=f.sse/df,sst=sum(Y.map(y=>(y-mean(Y))**2)),ssr=sst-f.sse;
+  const se=f.b.map((_,i)=>Math.sqrt(mse*f.Xi[i][i])),t=f.b.map((b,i)=>b/se[i]),sdx=Xs[0].map((_,j)=>sd(Xs.map(r=>r[j]))),sdy=sd(Y);
+  const vif=Xs[0].map((_,j)=>{if(Xs[0].length<2)return 1;const o=Xs.map(r=>r.filter((_,q)=>q!==j)),yy=Xs.map(r=>r[j]),g=ols(o.map(r=>[1,...r]),yy),s2=sum(yy.map(v=>(v-mean(yy))**2));return 1/(g.sse/s2)});
+  const dw=sum(f.res.slice(1).map((e,i)=>(e-f.res[i])**2))/f.sse;const fit=Y.map((y,i)=>y-f.res[i]);
+  return{n,k,b:f.b,se,t,p:t.map(v=>pT(v,df)),df,mse,sse:f.sse,sst,ssr,r2:ssr/sst,ar2:1-(1-ssr/sst)*(n-1)/df,F:(ssr/(k-1))/mse,pF:pF((ssr/(k-1))/mse,k-1,df),beta:Xs[0].map((_,j)=>f.b[j+1]*sdx[j]/sdy),vif,dw,res:f.res,fit,ci:f.b.map((b,i)=>[b-qT(.05,df)*se[i],b+qT(.05,df)*se[i]])}}
+function runReg2(a){need(a.y!=null&&a.x.length,"اختر المتغير التابع ومستقلا واحدا على الأقل");need(!a.x.includes(+a.y),"المتغير التابع لا يكون مستقلا");
+  const idx=[],Y=[],Xs=[];rows.forEach((r,ri)=>{const y=cv(r,+a.y),xs=a.x.map(i=>cv(r,i));if(!isNaN(y)&&xs.every(v=>!isNaN(v))){idx.push(ri);Y.push(y);Xs.push(xs)}});
+  need(Y.length>a.x.length+1,"عدد الحالات غير كاف");const R=regCore(Y,Xs),names=["(الثابت)"].concat(a.x.map(nm));R.names=names;
+  let h=`<p>المتغير التابع: <b>${nm(+a.y)}</b> (N = ${R.n})</p>`+tbl(["R","R²","R² المعدّل","الخطأ المعياري للتقدير","Durbin-Watson"],[[fmt(Math.sqrt(R.r2)),fmt(R.r2),fmt(R.ar2),fmt(Math.sqrt(R.mse)),fmt(R.dw)]])+
+   tbl(["المصدر","مجموع المربعات","df","متوسط المربعات","F","p"],[["الانحدار",fmt(R.ssr),R.k-1,fmt(R.ssr/(R.k-1)),fmt(R.F),fp(R.pF)],["البواقي",fmt(R.sse),R.df,fmt(R.mse),"",""],["الكلي",fmt(R.sst),R.n-1,"","",""]])+
+   tbl(["المتغير","B","خطأ معياري","Beta","t","p","فاصل ثقة 95% لـ B","التسامح","VIF"],R.b.map((b,i)=>[esc(names[i]),fmt(b),fmt(R.se[i]),i?fmt(R.beta[i-1]):"",fmt(R.t[i]),fp(R.p[i]),`[${fmt(R.ci[i][0])} ; ${fmt(R.ci[i][1])}]`,i?fmt(1/R.vif[i-1]):"",i?fmt(R.vif[i-1]):""]));
+  if(a.save){const pr=new Array(rows.length).fill(NaN),rs=new Array(rows.length).fill(NaN);idx.forEach((ri,i)=>{pr[ri]=R.fit[i];rs[ri]=R.res[i]});const n1=addVar("PRE_1",pr),n2=addVar("RES_1",rs);h+=`<p class="note">حُفظ المتغيران ${esc(n1)} (القيم المتوقعة) و ${esc(n2)} (البواقي) في الجدول.</p>`}
+  if(a.plots){const xs=R.fit,ys=R.res,xl=Math.min(...xs),xh=Math.max(...xs),yl=Math.min(...ys),yh=Math.max(...ys);let s=axisY(yl,yh);xs.forEach((v,i)=>s+=`<circle cx="${sx(v,xl,xh)}" cy="${sy(ys[i],yl,yh)}" r="3.5" fill="${pal[0]}" opacity=".7"/>`);s+=`<line x1="${PL}" x2="${W-PR}" y1="${sy(0,yl,yh)}" y2="${sy(0,yl,yh)}" stroke="${pal[1]}" stroke-dasharray="4"/>`;h+=svg(s,"البواقي مقابل القيم المتوقعة","القيم المتوقعة","البواقي")+qqSvg(R.res,"البواقي")}
+  show("الانحدار الخطي المتعدد",h,R)}
+specs.reg={t:"الانحدار الخطي",f:[["y","المتغير التابع",numO],["x","المتغيرات المستقلة",numO,1],["save","حفظ القيم المتوقعة والبواقي كمتغيرين",null,0,false,"chk"],["plots","رسم البواقي",null,0,false,"chk"]],run:runReg2};
+/* ============ الانحدار اللوجستي الثنائي ============ */
+function designFrom(ridx,covs,facs){ // يرجع أعمدة وأسماء، ترميز مؤشر بمرجع أخير (مثل SPSS)
+  const X=ridx.map(()=>[]),names=[],info=[];covs.forEach(ci=>{ridx.forEach((r,i)=>X[i].push(num(r[ci])));names.push(cols[ci].name);info.push({type:"cov",ci})});
+  facs.forEach(fi=>{const lv=levelsOf(fi,ridx);for(let j=0;j<lv.length-1;j++){ridx.forEach((r,i)=>X[i].push(String(r[fi])===lv[j]?1:0));names.push(cols[fi].name+" ("+lab(fi,lv[j])+")");info.push({type:"fac",ci:fi,level:lv[j]})}});return{X,names,info}}
+function logitFit(X1,y,maxit=50){const n=y.length,k=X1[0].length;let b=new Array(k).fill(0),ll=-Infinity,conv=false,H;
+  for(let it=0;it<maxit;it++){const eta=X1.map(r=>sum(r.map((v,j)=>v*b[j]))),p=eta.map(e=>1/(1+Math.exp(-e)));
+    const nll=sum(y.map((yi,i)=>yi*Math.log(Math.max(p[i],1e-300))+(1-yi)*Math.log(Math.max(1-p[i],1e-300))));
+    H=Array.from({length:k},()=>new Array(k).fill(0));const g=new Array(k).fill(0);
+    for(let i=0;i<n;i++){const w=p[i]*(1-p[i]);for(let a=0;a<k;a++){g[a]+=X1[i][a]*(y[i]-p[i]);for(let c=0;c<k;c++)H[a][c]+=w*X1[i][a]*X1[i][c]}}
+    const Hi=minv(H),step=Hi.map(r=>sum(r.map((v,j)=>v*g[j])));b=b.map((v,j)=>v+step[j]);
+    if(Math.abs(nll-ll)<1e-11&&it>0){ll=nll;conv=true;break}ll=nll;if(Math.max(...b.map(Math.abs))>40)break}
+  const eta=X1.map(r=>sum(r.map((v,j)=>v*b[j]))),p=eta.map(e=>1/(1+Math.exp(-e)));
+  const nll=sum(y.map((yi,i)=>yi*Math.log(Math.max(p[i],1e-300))+(1-yi)*Math.log(Math.max(1-p[i],1e-300))));
+  H=Array.from({length:k},()=>new Array(k).fill(0));for(let i=0;i<n;i++){const w=p[i]*(1-p[i]);for(let a=0;a<k;a++)for(let c=0;c<k;c++)H[a][c]+=w*X1[i][a]*X1[i][c]}
+  return{b,ll:nll,p,cov:minv(H),conv}}
+function runLogit(a){need(a.y!=null,"اختر المتغير التابع الثنائي");const covs=a.cov||[],facs=a.fac||[];need(covs.length+facs.length>0,"اختر متغيرا مستقلا واحدا على الأقل");
+  const ridx=rows.filter(r=>!isMissCell(+a.y,r[+a.y])&&covs.every(c=>!isNaN(cv(r,c)))&&facs.every(f=>!isMissCell(f,r[f])));
+  const yl=levelsOf(+a.y,ridx);need(yl.length===2,`المتغير التابع يجب أن يحتوي قيمتين فقط (وُجد ${yl.length})`);const y=ridx.map(r=>String(r[+a.y])===yl[1]?1:0),n=y.length;
+  const D=designFrom(ridx,covs,facs),X1=D.X.map(r=>[1,...r]),F=logitFit(X1,y),k=X1[0].length;
+  const n1=sum(y),ll0=n1*Math.log(n1/n)+(n-n1)*Math.log(1-n1/n),m2=-2*F.ll,chi=2*(F.ll-ll0),cs=1-Math.exp(2*(ll0-F.ll)/n),nag=cs/(1-Math.exp(2*ll0/n));
+  const se=F.b.map((_,i)=>Math.sqrt(F.cov[i][i])),names=["(الثابت)"].concat(D.names);
+  /* هوسمر-ليميشو */
+  const ord=F.p.map((p,i)=>i).sort((i,j)=>F.p[i]-F.p[j]),G=10,hl=[];for(let g=0;g<G;g++){const lo=Math.round(g*n/G),hi=Math.round((g+1)*n/G),ids=ord.slice(lo,hi);hl.push({o1:sum(ids.map(i=>y[i])),e1:sum(ids.map(i=>F.p[i])),n:ids.length})}
+  const hlc=sum(hl.map(g=>(g.o1-g.e1)**2/(g.e1*(1-g.e1/g.n))))+0,hlStat=sum(hl.map(g=>(g.o1-g.e1)**2/g.e1+((g.n-g.o1)-(g.n-g.e1))**2/(g.n-g.e1))),hlp=pChi(hlStat,G-2);
+  const cl=[[0,0],[0,0]];y.forEach((yi,i)=>cl[yi][F.p[i]>=.5?1:0]++);
+  const coef=F.b.map((b,i)=>({name:names[i],B:b,se:se[i],wald:(b/se[i])**2,p:pChi((b/se[i])**2,1),or:Math.exp(b),lo:Math.exp(b-1.959964*se[i]),hi:Math.exp(b+1.959964*se[i])}));
+  const R={n,m2,chi,df:k-1,pChi:pChi(chi,k-1),cs,nag,hl:hlStat,hlp,hlDf:G-2,coef,cl,acc:(cl[0][0]+cl[1][1])/n,conv:F.conv,ll:F.ll,ll0,codes:yl};
+  show("الانحدار اللوجستي الثنائي",`<p>المتغير التابع: <b>${nm(+a.y)}</b> (الحدث = <b>${esc(lab(+a.y,yl[1]))}</b>، المرجع = ${esc(lab(+a.y,yl[0]))})، N = ${n}</p>`+(F.conv?"":`<p class="sig">تحذير: لم يتقارب التقدير (قد يوجد فصل تام بين الفئتين).</p>`)+
+   tbl(["-2 لوغاريتم الأرجحية","Cox & Snell R²","Nagelkerke R²"],[[fmt(m2),fmt(cs),fmt(nag)]])+tbl(["اختبار النموذج (Omnibus)","χ²","df","p"],[["النموذج",fmt(chi),k-1,fp(R.pChi)]])+tbl(["هوسمر-ليميشو χ²","df","p"],[[fmt(hlStat),G-2,fp(hlp)]])+
+   `<b>جدول التصنيف (القطع 0.5)</b>`+tbl(["المشاهد \\ المتوقع",esc(lab(+a.y,yl[0])),esc(lab(+a.y,yl[1])),"% صحيح"],[[esc(lab(+a.y,yl[0])),cl[0][0],cl[0][1],fmt(cl[0][0]/(cl[0][0]+cl[0][1])*100,1)],[esc(lab(+a.y,yl[1])),cl[1][0],cl[1][1],fmt(cl[1][1]/(cl[1][0]+cl[1][1])*100,1)],["النسبة الإجمالية","","",fmt(R.acc*100,1)]])+
+   `<b>المتغيرات في المعادلة</b>`+tbl(["المتغير","B","خطأ معياري","Wald","df","p","Exp(B)","فاصل ثقة 95% لـ Exp(B)"],coef.map(c=>[esc(c.name),fmt(c.B),fmt(c.se),fmt(c.wald),1,fp(c.p),fmt(c.or),`[${fmt(c.lo)} ; ${fmt(c.hi)}]`])),R)}
+specs.logit={t:"الانحدار اللوجستي الثنائي",f:[["y","المتغير التابع (قيمتان)",catO],["cov","المتغيرات الكمية (Covariates)",numO,1],["fac","المتغيرات الفئوية (مرجعها آخر فئة)",catO,1]],run:runLogit};
+/* ============ GLM أحادي المتغير (ANOVA عاملي / ANCOVA) النوع III ============ */
+function combos(arr,k){if(k===0)return[[]];const o=[];arr.forEach((v,i)=>combos(arr.slice(i+1),k-1).forEach(c=>o.push([v,...c])));return o}
+function glmCore(ridx,yi,facs,covs){const y=ridx.map(r=>num(r[yi])),n=y.length,lv={};facs.forEach(f=>lv[f]=levelsOf(f,ridx));
+  const fcols={};facs.forEach(f=>{fcols[f]=[];for(let j=0;j<lv[f].length-1;j++)fcols[f].push(ridx.map(r=>{const v=String(r[f]);return v===lv[f][j]?1:(v===lv[f][lv[f].length-1]?-1:0)}))});
+  const terms=[];facs.length&&[...Array(facs.length)].forEach((_,i)=>combos(facs,i+1).forEach(c=>terms.push({fs:c,name:c.map(f=>cols[f].name).join(" * ")})));
+  terms.forEach(t=>{let cs=[[]];t.fs.forEach(f=>{const nx=[];cs.forEach(c=>fcols[f].forEach(col=>nx.push([...c,col])));cs=nx});t.cols=cs.map(parts=>parts.length?ridx.map((_,i)=>parts.reduce((p,col)=>p*col[i],1)):ridx.map(()=>1))});
+  covs.forEach(c=>terms.push({fs:[],cov:c,name:cols[c].name,cols:[ridx.map(r=>num(r[c]))]}));
+  const ones=ridx.map(()=>1),all=[ones],tc=[];terms.forEach(t=>t.cols.forEach(c=>all.push(c)));
+  const mk=(skipTerm,skipInt)=>{const cs=[];if(!skipInt)cs.push(ones);terms.forEach(t=>{if(t!==skipTerm)t.cols.forEach(c=>cs.push(c))});return ridx.map((_,i)=>cs.map(c=>c[i]))};
+  const full=mk(null,false),F=ols(full,y),sse=F.sse,dfe=n-full[0].length,mse=sse/dfe,ybar=mean(y),sst=sum(y.map(v=>(v-ybar)**2));
+  const out=terms.map(t=>{const sr=sseOf(mk(t,false),y),ss=sr-sse,df=t.cols.length,Fv=(ss/df)/mse;return{name:t.name,ss,df,ms:ss/df,F:Fv,p:pF(Fv,df,dfe),eta:ss/(ss+sse)}});
+  const sInt=sseOf(mk(null,true),y)-sse,Fi=sInt/mse;
+  return{n,terms:out,sse,dfe,mse,sst,intercept:{ss:sInt,df:1,F:Fi,p:pF(Fi,1,dfe),eta:sInt/(sInt+sse),ms:sInt},model:{ss:sst-sse,df:full[0].length-1,F:((sst-sse)/(full[0].length-1))/mse,p:pF(((sst-sse)/(full[0].length-1))/mse,full[0].length-1,dfe)},r2:1-sse/sst,ar2:1-(1-(1-sse/sst))*(n-1)/dfe,sumY2:sum(y.map(v=>v*v)),lv}}
+function runGLM(a){need(a.y!=null,"اختر المتغير التابع");const facs=a.fac||[],covs=a.cov||[];need(facs.length>0,"اختر عاملا ثابتا واحدا على الأقل");need(facs.length<=3,"حد أقصى 3 عوامل في هذه النسخة");
+  const ridx=rows.filter(r=>!isNaN(cv(r,+a.y))&&facs.every(f=>!isMissCell(f,r[f]))&&covs.every(c=>!isNaN(cv(r,c))));need(ridx.length>10,"عدد الحالات غير كاف");const R=glmCore(ridx,+a.y,facs,covs);
+  const row=(n,o,extra)=>[n,fmt(o.ss),o.df,fmt(o.ms),fmt(o.F),fp(o.p),fmt(o.eta)];
+  const desc=[];const keyCols=facs;const combosK={};ridx.forEach(r=>{const k=facs.map(f=>String(r[f])).join("\u0001");(combosK[k]=combosK[k]||[]).push(num(r[+a.y]))});
+  Object.keys(combosK).sort().forEach(k=>{const v=combosK[k];desc.push([k.split("\u0001").map((x,i)=>esc(lab(facs[i],x))).join(" / "),v.length,fmt(mean(v)),fmt(v.length>1?sd(v):NaN)])});
+  const levRows=[];facs.forEach(f=>{const m=groups(+a.y,f);const gs=[...m.values()];const lev=gs.length>1?levene(gs):null;if(lev)levRows.push([nm(f),fmt(lev.F),fp(lev.p)])});
+  let h=`<p>المتغير التابع: <b>${nm(+a.y)}</b>، العوامل: ${facs.map(nm).join("، ")}${covs.length?"، المتغيرات المصاحبة: "+covs.map(nm).join("، "):""} (N = ${R.n})</p>`+
+   `<b>الإحصاءات الوصفية</b>`+tbl(["المجموعة","N","المتوسط","ع"],desc)+
+   `<b>اختبارات التأثيرات بين المجموعات (مجموع المربعات من النوع III)</b>`+tbl(["المصدر","مجموع المربعات","df","متوسط المربعات","F","p","η² الجزئي"],[row("النموذج المصحح",R.model).map((x,i)=>i==6?fmt(R.r2):x),row("الثابت",R.intercept)].concat(R.terms.map(t=>row(esc(t.name),t)),[["الخطأ",fmt(R.sse),R.dfe,fmt(R.mse),"","",""],["الكلي",fmt(R.sumY2),R.n,"","","",""],["الكلي المصحح",fmt(R.sst),R.n-1,"","","",""]]))+
+   `<p class="note">R² = ${fmt(R.r2)} (R² المعدّل = ${fmt(R.ar2)}).</p>`+(levRows.length?`<b>اختبار ليفين لتساوي التباين (لكل عامل منفردا)</b>`+tbl(["العامل","F","p"],levRows):"");
+  show("النموذج الخطي العام: أحادي المتغير",h,R)}
+specs.glm={t:"GLM أحادي المتغير (ANOVA عاملي / ANCOVA)",f:[["y","المتغير التابع",numO],["fac","العوامل الثابتة (حتى 3)",catO,1],["cov","المتغيرات المصاحبة (اختياري)",numO,1]],run:runGLM};
+/* ============ ANOVA للقياسات المتكررة (عامل واحد داخل المفحوصين) ============ */
+function rmCore(M){const n=M.length,k=M[0].length,gm=mean(M.flat()),cm=Array.from({length:k},(_,j)=>mean(M.map(r=>r[j]))),rm=M.map(mean);
+  const ssT=n*sum(cm.map(m=>(m-gm)**2)),ssS=k*sum(rm.map(m=>(m-gm)**2)),ssTot=sum(M.flat().map(v=>(v-gm)**2)),ssE=ssTot-ssT-ssS,df1=k-1,df2=(k-1)*(n-1);
+  const S=Array.from({length:k},(_,i)=>Array.from({length:k},(_,j)=>sum(M.map(r=>(r[i]-cm[i])*(r[j]-cm[j])))/(n-1)));
+  // مصفوفة تباينات متعامدة (هلمرت)
+  const C=[];for(let i=1;i<k;i++){const r=new Array(k).fill(0);for(let j=0;j<i;j++)r[j]=1/Math.sqrt(i*(i+1));r[i]=-i/Math.sqrt(i*(i+1));C.push(r)}
+  const Sg=mm(mm(C,S),T_(C)),tr=sum(Sg.map((r,i)=>r[i])),trS2=sum(Sg.flat().map(v=>v*v));
+  let mauchly=null;if(k>2){const W=mdet(Sg)/Math.pow(tr/(k-1),k-1),f=1-(2*(k-1)*(k-1)+(k-1)+2)/(6*(k-1)*(n-1)),chi=-(n-1)*f*Math.log(W),df=k*(k-1)/2-1;mauchly={W,chi,df,p:pChi(chi,df)}}
+  const gg=tr*tr/((k-1)*trS2),hf=Math.min(1,(n*(k-1)*gg-2)/((k-1)*(n-1-(k-1)*gg))),lb=1/(k-1);
+  const F=(ssT/df1)/(ssE/df2),pr=e=>pF(F,df1*e,df2*e);
+  return{n,k,cm,ssT,ssS,ssE,df1,df2,F,p:pF(F,df1,df2),mauchly,gg,hf,lb,pGG:pr(gg),pHF:pr(hf),pLB:pr(lb),eta:ssT/(ssT+ssE),sds:cm.map((_,j)=>sd(M.map(r=>r[j])))}}
+function runRM(a){need(a.v.length>=2,"اختر متغيرين على الأقل (مستويات العامل)");const M=[];rows.forEach(r=>{const v=a.v.map(i=>cv(r,i));if(v.every(x=>!isNaN(x)))M.push(v)});need(M.length>2,"لا توجد حالات كاملة");const R=rmCore(M),k=a.v.length;
+  let h=`<p>N = ${R.n}</p><b>الإحصاءات الوصفية</b>`+tbl(["المستوى","المتوسط","ع"],a.v.map((i,j)=>[nm(i),fmt(R.cm[j]),fmt(R.sds[j])]));
+  if(R.mauchly)h+=`<b>اختبار موخلي للكروية</b>`+tbl(["W","χ² تقريبي","df","p","Greenhouse-Geisser ε","Huynh-Feldt ε","الحد الأدنى ε"],[[fmt(R.mauchly.W),fmt(R.mauchly.chi),R.mauchly.df,fp(R.mauchly.p),fmt(R.gg),fmt(R.hf),fmt(R.lb)]]);
+  const rowF=(nme,e,p)=>[nme,fmt(R.ssT),fmt(R.df1*e,3),fmt(R.ssT/(R.df1*e)),fmt(R.F),fp(p),fmt(R.eta)],rowE=(e)=>["الخطأ",fmt(R.ssE),fmt(R.df2*e,3),fmt(R.ssE/(R.df2*e)),"","",""];
+  h+=`<b>اختبارات التأثيرات داخل المفحوصين</b>`+tbl(["المصدر","مجموع المربعات","df","متوسط المربعات","F","p","η² الجزئي"],[rowF("العامل (كروية مفترضة)",1,R.p),rowE(1)].concat(k>2?[rowF("Greenhouse-Geisser",R.gg,R.pGG),rowE(R.gg),rowF("Huynh-Feldt",R.hf,R.pHF),rowE(R.hf),rowF("الحد الأدنى",R.lb,R.pLB),rowE(R.lb)]:[]));
+  const m=k*(k-1)/2,pw=[];for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){const d=M.map(r=>r[i]-r[j]),t=mean(d)/(sd(d)/Math.sqrt(R.n)),p=pT(t,R.n-1);pw.push([nm(a.v[i])+" − "+nm(a.v[j]),fmt(mean(d)),fmt(sd(d)/Math.sqrt(R.n)),fp(Math.min(1,p*m))])}
+  h+=`<b>مقارنات زوجية (تصحيح Bonferroni)</b>`+tbl(["المقارنة","فرق المتوسطات","خطأ معياري","p معدّل"],pw);R.pairs=pw;show("ANOVA للقياسات المتكررة",h,R)}
+specs.rm={t:"ANOVA للقياسات المتكررة (عامل واحد)",f:[["v","مستويات العامل (متغير لكل مستوى)",numO,1]],run:runRM};
+/* ============ تحليل المكونات الرئيسية / العوامل ============ */
+function corrMat(M){const k=M[0].length,cs=Array.from({length:k},(_,j)=>M.map(r=>r[j]));return Array.from({length:k},(_,i)=>Array.from({length:k},(_,j)=>i===j?1:pearson(cs[i],cs[j])))}
+function kmoBartlett(R,n){const k=R.length,Ri=minv(R),P=Ri.map((r,i)=>r.map((v,j)=>-v/Math.sqrt(Ri[i][i]*Ri[j][j])));let r2=0,p2=0;const rv=new Array(k).fill(0),pv=new Array(k).fill(0);
+  for(let i=0;i<k;i++)for(let j=0;j<k;j++)if(i!==j){r2+=R[i][j]**2;p2+=P[i][j]**2;rv[i]+=R[i][j]**2;pv[i]+=P[i][j]**2}
+  const chi=-(n-1-(2*k+5)/6)*Math.log(mdet(R)),df=k*(k-1)/2;return{kmo:r2/(r2+p2),msa:rv.map((v,i)=>v/(v+pv[i])),chi,df,p:pChi(chi,df)}}
+function varimax(L,kaiser=true){const p=L.length,m=L[0].length;if(m<2)return{L:L.map(r=>[...r]),Rm:[[1]]};let h=L.map(r=>Math.sqrt(sum(r.map(v=>v*v))));let A=L.map((r,i)=>r.map(v=>kaiser&&h[i]>0?v/h[i]:v));let Rm=Array.from({length:m},(_,i)=>Array.from({length:m},(_,j)=>i===j?1:0)),d=0;
+  for(let it=0;it<1000;it++){const B=mm(A,Rm),B2=B.map(r=>r.map(v=>v*v)),cs=Array.from({length:m},(_,j)=>sum(B2.map(r=>r[j])));
+    const G=T_(A).map((row,j)=>0);const Tm=mm(T_(A),B.map((r,i)=>r.map((v,j)=>v*v*v-v*cs[j]/p)));
+    const sv=svd2(Tm);Rm=mm(sv.U,T_(sv.V));const dn=sum(sv.s);if(dn<d*(1+1e-9)&&it>0)break;d=dn}
+  const B=mm(A,Rm);return{L:B.map((r,i)=>r.map(v=>kaiser?v*h[i]:v)),Rm}}
+function svd2(M){const n=M.length,MtM=mm(T_(M),M),e=eigSym(MtM),V=T_(e.vecs),s=e.vals.map(v=>Math.sqrt(Math.max(v,0))),U=mm(M,V).map(r=>r.map((v,j)=>s[j]>1e-12?v/s[j]:0));return{U,V,s}}
+function efa(Rm,method,nf){const k=Rm.length;let comm=new Array(k).fill(1),L,vals;
+  if(method==="pca"){const e=eigSym(Rm);vals=e.vals;L=Rm.map((_,i)=>e.vecs.slice(0,nf).map((v,j)=>v[i]*Math.sqrt(Math.max(e.vals[j],0))));comm=L.map(r=>sum(r.map(v=>v*v)));return{L,comm,init:e.vals,ext:e.vals.slice(0,nf)}}
+  const Ri=minv(Rm);comm=Rm.map((_,i)=>1-1/Ri[i][i]);const init=eigSym(Rm).vals;let ext;
+  for(let it=0;it<500;it++){const Rr=Rm.map((r,i)=>r.map((v,j)=>i===j?comm[i]:v)),e=eigSym(Rr);L=Rr.map((_,i)=>e.vecs.slice(0,nf).map((v,j)=>v[i]*Math.sqrt(Math.max(e.vals[j],0))));ext=e.vals.slice(0,nf);const nc=L.map(r=>sum(r.map(v=>v*v)));const dd=Math.max(...nc.map((v,i)=>Math.abs(v-comm[i])));comm=nc;if(dd<1e-8)break}
+  return{L,comm,init,ext}}
+function runFactor(a){need(a.v.length>=3,"اختر 3 متغيرات على الأقل");const M=[];rows.forEach(r=>{const v=a.v.map(i=>cv(r,i));if(v.every(x=>!isNaN(x)))M.push(v)});need(M.length>a.v.length,"عدد الحالات أقل من عدد المتغيرات");const n=M.length,k=a.v.length,Rm=corrMat(M),kb=kmoBartlett(Rm,n),e0=eigSym(Rm).vals;
+  let nf=a.nf==="auto"||a.nf===""?e0.filter(v=>v>1).length:+a.nf;nf=Math.max(1,Math.min(k-1,nf||1));const X=efa(Rm,a.method,nf);let L=X.L;
+  // اتجاه الإشارة: مجموع كل عمود موجب
+  L=L.map(r=>[...r]);for(let j=0;j<nf;j++){const s=sum(L.map(r=>r[j]));if(s<0)L.forEach(r=>r[j]*=-1)}
+  const R={n,k,nf,kmo:kb.kmo,msa:kb.msa,bartlett:{chi:kb.chi,df:kb.df,p:kb.p},eig:e0,loadings:L,comm:X.comm,ext:X.ext};
+  let h=`<p>N = ${n}، عدد المتغيرات = ${k}، الطريقة: ${a.method==="pca"?"المكونات الرئيسية":"المحاور الرئيسية (Principal Axis)"}، عدد العوامل المستخرجة = ${nf}</p>`+tbl(["Kaiser-Meyer-Olkin (KMO)","Bartlett χ²","df","p"],[[fmt(kb.kmo),fmt(kb.chi,2),kb.df,fp(kb.p)]])+
+   `<b>المشتركات (Communalities)</b>`+tbl(["المتغير","أولي","الاستخراج","MSA"],a.v.map((i,j)=>[nm(i),a.method==="pca"?"1.000":fmt(1-1/minv(Rm)[j][j]),fmt(X.comm[j]),fmt(kb.msa[j])]));
+  let rot=null;if(a.rot==="varimax"&&nf>1){rot=varimax(L,true);R.rotated=rot.L;for(let j=0;j<nf;j++){const s=sum(rot.L.map(r=>r[j]));if(s<0)rot.L.forEach(r=>r[j]*=-1)}}
+  const rss=rot?T_(rot.L).map(c=>sum(c.map(v=>v*v))):null,tot=a.method==="pca"?k:k;
+  h+=`<b>التباين الكلي المفسَّر</b>`+tbl(["المكوّن","القيمة الذاتية","% التباين","% التراكمي"].concat(["مجموع تربيعات الاستخراج","% التباين"],rss?["تربيعات بعد التدوير","% التباين"]:[]),e0.map((v,i)=>[i+1,fmt(v),fmt(v/k*100,2),fmt(sum(e0.slice(0,i+1))/k*100,2)].concat(i<nf?[fmt(X.ext[i]),fmt(X.ext[i]/k*100,2)]:["",""],rss?(i<nf?[fmt(rss[i]),fmt(rss[i]/k*100,2)]:["",""]):[])));
+  const fl=(Lm,t)=>`<b>${t}</b>`+tbl(["المتغير"].concat(Lm[0].map((_,j)=>"العامل "+(j+1))),Lm.map((r,i)=>[nm(a.v[i])].concat(r.map(v=>Math.abs(v)>=.3?`<b>${fmt(v)}</b>`:fmt(v)))));
+  h+=fl(L,"مصفوفة المكونات/العوامل (قبل التدوير)");if(rot)h+=fl(rot.L,"المصفوفة بعد التدوير (Varimax مع تطبيع Kaiser)");
+  let s=axisY(0,Math.max(...e0)*1.05);e0.forEach((v,i)=>{const x=PL+(i+.5)*(W-PL-PR)/k;s+=`<circle cx="${x}" cy="${sy(v,0,Math.max(...e0)*1.05)}" r="4" fill="${pal[0]}"/>`+(i?`<line x1="${PL+(i-.5)*(W-PL-PR)/k}" y1="${sy(e0[i-1],0,Math.max(...e0)*1.05)}" x2="${x}" y2="${sy(v,0,Math.max(...e0)*1.05)}" stroke="${pal[0]}"/>`:"")+`<text x="${x}" y="${H-PB+14}" font-size="11" text-anchor="middle">${i+1}</text>`});
+  s+=`<line x1="${PL}" x2="${W-PR}" y1="${sy(1,0,Math.max(...e0)*1.05)}" y2="${sy(1,0,Math.max(...e0)*1.05)}" stroke="${pal[1]}" stroke-dasharray="4"/>`;h+=svg(s,"مخطط الانحدار (Scree Plot)","المكوّن","القيمة الذاتية");
+  show("تحليل العوامل / المكونات الرئيسية",h,R)}
+specs.factor={t:"تحليل المكونات الرئيسية / العوامل",f:[["v","المتغيرات (3 أو أكثر)",numO,1],["method","الاستخراج",()=>'<option value="pca">المكونات الرئيسية (PCA)</option><option value="paf">المحاور الرئيسية (Principal Axis)</option>'],["nf","عدد العوامل (auto = القيمة الذاتية > 1)",null,0,"auto"],["rot","التدوير",()=>'<option value="varimax">Varimax</option><option value="none">بدون</option>']],run:runFactor};
+/* ============ التحليل العنقودي ============ */
+function mulberry(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function kmeansCore(X,k,runs=20,seed=1){const rnd=mulberry(seed),n=X.length,d=X[0].length;let best=null;
+  for(let r=0;r<runs;r++){let C=[X[Math.floor(rnd()*n)].slice()];while(C.length<k){const dist=X.map(x=>Math.min(...C.map(c=>sum(c.map((v,j)=>(v-x[j])**2))))),tot=sum(dist);let u=rnd()*tot,i=0;while(i<n-1&&u>dist[i]){u-=dist[i];i++}C.push(X[i].slice())}
+    let lab_=new Array(n).fill(-1);for(let it=0;it<300;it++){let ch=false;const nl=X.map(x=>{let b=0,bd=Infinity;C.forEach((c,ci)=>{const dd=sum(c.map((v,j)=>(v-x[j])**2));if(dd<bd){bd=dd;b=ci}});return b});nl.forEach((l,i)=>{if(l!==lab_[i])ch=true});lab_=nl;if(!ch)break;
+      C=C.map((c,ci)=>{const m=X.filter((_,i)=>lab_[i]===ci);return m.length?c.map((_,j)=>mean(m.map(x=>x[j]))):c})}
+    const inertia=sum(X.map((x,i)=>sum(C[lab_[i]].map((v,j)=>(v-x[j])**2))));if(!best||inertia<best.inertia-1e-12)best={C,lab:lab_,inertia}}return best}
+function runKMeans(a){need(a.v.length>=1,"اختر متغيرا واحدا على الأقل");const k=+a.k||3;const idx=[],X0=[];rows.forEach((r,ri)=>{const v=a.v.map(i=>cv(r,i));if(v.every(x=>!isNaN(x))){idx.push(ri);X0.push(v)}});need(X0.length>k,"عدد الحالات أقل من عدد العناقيد");
+  const mu=a.v.map((_,j)=>mean(X0.map(r=>r[j]))),sg=a.v.map((_,j)=>sd(X0.map(r=>r[j]))),X=a.std?X0.map(r=>r.map((v,j)=>(v-mu[j])/sg[j])):X0,B=kmeansCore(X,k);
+  const order=[...Array(k).keys()].sort((p,q)=>B.C[p][0]-B.C[q][0]),remap=[];order.forEach((o,i)=>remap[o]=i);const lbs=B.lab.map(l=>remap[l]),C=order.map(o=>B.C[o]);
+  const sizes=C.map((_,c)=>lbs.filter(l=>l===c).length),anova=a.v.map((_,j)=>{const gs=C.map((_,c)=>X0.filter((_,i)=>lbs[i]===c).map(r=>r[j]).filter(v=>true)).filter(g=>g.length>1);if(gs.length<2)return[NaN,NaN];const A=anovaCore(gs);return[A.F,A.p]});
+  const Cd=a.std?C.map(c=>c.map((v,j)=>v*sg[j]+mu[j])):C;const R={centers:Cd,sizes,inertia:B.inertia,labels:lbs,n:X0.length};
+  let h=`<p>N = ${X0.length}، عدد العناقيد = ${k}${a.std?"، المتغيرات مُعيَّرة (Z)":""}</p><b>مراكز العناقيد النهائية</b>`+tbl(["المتغير"].concat(C.map((_,c)=>"عنقود "+(c+1))),a.v.map((i,j)=>[nm(i)].concat(Cd.map(c=>fmt(c[j])))))+
+   tbl(["العنقود","عدد الحالات"],sizes.map((s,c)=>[c+1,s]))+`<b>ANOVA (للوصف فقط: العناقيد اختيرت لتعظيم الفروق)</b>`+tbl(["المتغير","F","p"],a.v.map((i,j)=>[nm(i),fmt(anova[j][0]),fp(anova[j][1])]))+`<p class="note">مجموع مربعات المسافات داخل العناقيد = ${fmt(B.inertia)}.</p>`;
+  if(a.save){const out=new Array(rows.length).fill(NaN);idx.forEach((ri,i)=>out[ri]=lbs[i]+1);const nn=addVar("QCL_1",out);h+=`<p class="note">حُفظت عضوية العنقود في المتغير ${esc(nn)}.</p>`}show("عناقيد K-Means",h,R)}
+function hclust(X,method){const n=X.length;let D=X.map(x=>X.map(y=>Math.sqrt(sum(x.map((v,j)=>(v-y[j])**2)))));let act=[...Array(n).keys()],size=new Array(2*n).fill(1),id=[...Array(n).keys()],steps=[];const dist={};const key=(i,j)=>i<j?i+","+j:j+","+i;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)dist[key(i,j)]=D[i][j];let next=n;
+  while(act.length>1){let bi=-1,bj=-1,bd=Infinity;for(let x=0;x<act.length;x++)for(let y=x+1;y<act.length;y++){const d=dist[key(act[x],act[y])];if(d<bd){bd=d;bi=act[x];bj=act[y]}}
+    steps.push({a:bi,b:bj,d:bd,size:size[bi]+size[bj]});const nw=next++;size[nw]=size[bi]+size[bj];act=act.filter(c=>c!==bi&&c!==bj);
+    act.forEach(c=>{const dac=dist[key(bi,c)],dbc=dist[key(bj,c)],dab=bd;let nd;if(method==="single")nd=Math.min(dac,dbc);else if(method==="complete")nd=Math.max(dac,dbc);else if(method==="average")nd=(size[bi]*dac+size[bj]*dbc)/(size[bi]+size[bj]);
+      else{const t=size[bi]+size[bj]+size[c];nd=Math.sqrt(((size[bi]+size[c])*dac*dac+(size[bj]+size[c])*dbc*dbc-size[c]*dab*dab)/t)}dist[key(nw,c)]=nd});act.push(nw)}
+  return steps}
+function cutTree(steps,n,k){const parent=[...Array(2*n).keys()];steps.slice(0,n-k).forEach((s,i)=>{parent[s.a]=n+i;parent[s.b]=n+i});const root=x=>{while(parent[x]!==x)x=parent[x];return x};const rs=[...new Set([...Array(n).keys()].map(root))];return[...Array(n).keys()].map(i=>rs.indexOf(root(i))+1)}
+function runHClust(a){need(a.v.length>=1,"اختر متغيرا واحدا على الأقل");const idx=[],X0=[];rows.forEach((r,ri)=>{const v=a.v.map(i=>cv(r,i));if(v.every(x=>!isNaN(x))){idx.push(ri);X0.push(v)}});need(X0.length>2&&X0.length<=400,"عدد الحالات بين 3 و 400");
+  const mu=a.v.map((_,j)=>mean(X0.map(r=>r[j]))),sg=a.v.map((_,j)=>sd(X0.map(r=>r[j]))),X=a.std?X0.map(r=>r.map((v,j)=>(v-mu[j])/sg[j])):X0,st_=hclust(X,a.method),k=+a.k||3,mem=cutTree(st_,X0.length,k);
+  let h=`<p>N = ${X0.length}، الطريقة: ${({ward:"Ward",average:"الارتباط المتوسط",complete:"الارتباط الكامل",single:"الارتباط المفرد"})[a.method]}، المسافة الإقليدية</p><b>جدول التجميع (آخر 15 مرحلة)</b>`+tbl(["المرحلة","العنقودان المدمجان","المعامل (المسافة)","حجم العنقود الجديد"],st_.slice(-15).map((s,i)=>[st_.length-Math.min(15,st_.length)+i+1,`${s.a<X0.length?s.a+1:"ع"+(s.a-X0.length+1)} + ${s.b<X0.length?s.b+1:"ع"+(s.b-X0.length+1)}`,fmt(s.d),s.size]))+tbl(["العنقود","الحالات"],[...Array(k).keys()].map(c=>[c+1,mem.filter(m=>m===c+1).length]));
+  if(a.save){const out=new Array(rows.length).fill(NaN);idx.forEach((ri,i)=>out[ri]=mem[i]);const nn=addVar("CLU"+k+"_1",out);h+=`<p class="note">حُفظت عضوية الحل بـ ${k} عناقيد في ${esc(nn)}.</p>`}show("العناقيد الهرمية",h,{steps:st_,member:mem})}
+specs.kmeans={t:"عناقيد K-Means",f:[["v","المتغيرات",numO,1],["k","عدد العناقيد",null,0,"3"],["std","تعيير المتغيرات (Z)",null,0,true,"chk"],["save","حفظ عضوية العنقود كمتغير",null,0,false,"chk"]],run:runKMeans};
+specs.hclust={t:"العناقيد الهرمية",f:[["v","المتغيرات",numO,1],["method","الطريقة",()=>'<option value="ward">Ward</option><option value="average">الارتباط المتوسط</option><option value="complete">الارتباط الكامل</option><option value="single">الارتباط المفرد</option>'],["k","عدد العناقيد في الحل",null,0,"3"],["std","تعيير المتغيرات (Z)",null,0,true,"chk"],["save","حفظ العضوية كمتغير",null,0,false,"chk"]],run:runHClust};
+/* ============ الارتباط الجزئي و ROC ============ */
+function runPartial(a){need(a.v.length>=2&&a.c.length>=1,"اختر متغيرين على الأقل ومتغيرا واحدا للضبط");const all=a.v.concat(a.c),M=[];rows.forEach(r=>{const v=all.map(i=>cv(r,i));if(v.every(x=>!isNaN(x)))M.push(v)});const n=M.length,c=a.c.length;need(n>c+3,"عدد الحالات غير كاف");
+  const Rm=corrMat(M),Pm=minv(Rm),k=a.v.length;const pc=(i,j)=>-Pm[i][j]/Math.sqrt(Pm[i][i]*Pm[j][j]),res=[];
+  for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){const r=pc(i,j),df=n-2-c,t=r*Math.sqrt(df/(1-r*r));res.push({a:cols[a.v[i]].name,b:cols[a.v[j]].name,r,df,p:pT(t,df)})}
+  show("الارتباط الجزئي",`<p>N = ${n}، المضبوط: ${a.c.map(nm).join("، ")}</p>`+tbl(["المتغيران","الارتباط الجزئي","df","p"],res.map(r=>[esc(r.a)+" ~ "+esc(r.b),fmt(r.r),r.df,fp(r.p)])),res)}
+function aucCore(pos,neg){const n1=pos.length,n0=neg.length;const V10=pos.map(x=>(sum(neg.map(y=>x>y?1:x===y?.5:0)))/n0),V01=neg.map(y=>(sum(pos.map(x=>x>y?1:x===y?.5:0)))/n1);const auc=mean(V10),s10=varS(V10),s01=varS(V01),se=Math.sqrt(s10/n1+s01/n0);return{auc,se}}
+function runROC(a){need(a.y!=null&&a.s!=null,"اختر متغير الاختبار والمتغير الحالة");const idx=rows.filter(r=>!isNaN(cv(r,+a.y))&&!isMissCell(+a.s,r[+a.s])),lv=levelsOf(+a.s,idx);need(lv.length===2,"متغير الحالة يجب أن يحتوي قيمتين");
+  const posV=a.pos!=null&&a.pos!==""?String(a.pos):lv[1],pv=lv.includes(posV)?posV:lv[1];const pos=idx.filter(r=>String(r[+a.s])===pv).map(r=>num(r[+a.y])),neg=idx.filter(r=>String(r[+a.s])!==pv).map(r=>num(r[+a.y]));
+  const C=aucCore(pos,neg),z=(C.auc-.5)/C.se,pz=pNormTwo(z),th=[...new Set(pos.concat(neg))].sort((p,q)=>p-q),pts=[{t:-Infinity,sens:1,fpr:1}];th.forEach((t,i)=>{const nxt=i<th.length-1?(t+th[i+1])/2:t+1;pts.push({t:nxt,sens:pos.filter(v=>v>=nxt).length/pos.length,fpr:neg.filter(v=>v>=nxt).length/neg.length})});
+  pts.forEach(p=>p.j=p.sens-p.fpr);const best=pts.reduce((p,q)=>q.j>p.j?q:p);
+  let s=axisY(0,1);for(let v=0;v<=1.001;v+=.2)s+=`<text x="${sx(v,0,1)}" y="${H-PB+14}" font-size="11" text-anchor="middle">${v.toFixed(1)}</text>`;
+  s+=`<line x1="${sx(0,0,1)}" y1="${sy(0,0,1)}" x2="${sx(1,0,1)}" y2="${sy(1,0,1)}" stroke="#999" stroke-dasharray="4"/>`+`<polyline fill="none" stroke="${pal[0]}" stroke-width="2.5" points="${pts.map(p=>sx(p.fpr,0,1)+","+sy(p.sens,0,1)).join(" ")}"/>`;
+  show("منحنى ROC",`<p>الحالة الموجبة: <b>${esc(lab(+a.s,pv))}</b> (N موجب = ${pos.length}، N سالب = ${neg.length}). كلما زادت قيمة الاختبار زاد احتمال الحالة الموجبة.</p>`+tbl(["المساحة تحت المنحنى (AUC)","خطأ معياري (DeLong)","p (AUC = 0.5)","فاصل ثقة 95%"],[[fmt(C.auc),fmt(C.se),fp(pz),`[${fmt(Math.max(0,C.auc-1.959964*C.se))} ; ${fmt(Math.min(1,C.auc+1.959964*C.se))}]`]])+tbl(["أفضل قطع (Youden)","الحساسية","1 - النوعية"],[[fmt(best.t),fmt(best.sens),fmt(best.fpr)]])+svg(s,"منحنى ROC","1 - النوعية","الحساسية"),{auc:C.auc,se:C.se,best})}
+specs.partial={t:"الارتباط الجزئي",f:[["v","المتغيرات",numO,1],["c","المتغيرات المضبوطة",numO,1]],run:runPartial};
+specs.roc={t:"منحنى ROC",f:[["y","متغير الاختبار (رقمي)",numO],["s","متغير الحالة (قيمتان)",catO],["pos","قيمة الحالة الموجبة (اختياري)",null,0,""]],run:runROC};
+
+/* ============ قائمة البيانات والتحويل ============ */
+let SEL={expr:"",fn:null},SPLIT=null,WCOL=null;
+const optNone=()=>'<option value="">(بدون)</option>'+nameOpts(i=>true);
+/* محلل التعابير (كتابتنا الخاصة، بدون eval) */
+function tokenize(s){const t=[];let i=0;while(i<s.length){const c=s[i];if(/\s/.test(c)){i++;continue}
+  if(/[0-9.]/.test(c)){let j=i;while(j<s.length&&/[0-9.]/.test(s[j]))j++;if(/[eE]/.test(s[j]||"")&&/[-+0-9]/.test(s[j+1]||"")){j++;if(/[-+]/.test(s[j]))j++;while(/[0-9]/.test(s[j]||""))j++}t.push({k:"n",v:parseFloat(s.slice(i,j))});i=j;continue}
+  if(c==='"'||c==="'"){let j=i+1;while(j<s.length&&s[j]!==c)j++;if(j>=s.length)throw new Error("نص غير مغلق في التعبير");t.push({k:"s",v:s.slice(i+1,j)});i=j+1;continue}
+  if(c==="`"||c==="["){const e=c==="`"?"`":"]";let j=s.indexOf(e,i+1);if(j<0)throw new Error("اسم متغير غير مغلق");t.push({k:"id",v:s.slice(i+1,j),q:1});i=j+1;continue}
+  const two=s.slice(i,i+2);if(["**","<=",">=","<>","~=","!=","=="].includes(two)){t.push({k:"op",v:two});i+=2;continue}
+  if("+-*/^()<>=,&|~!".includes(c)){t.push({k:"op",v:c});i++;continue}
+  if(/[\p{L}_$#@]/u.test(c)){let j=i;while(j<s.length&&/[\p{L}\p{N}_.$#@]/u.test(s[j]))j++;t.push({k:"id",v:s.slice(i,j)});i=j;continue}
+  throw new Error("رمز غير مفهوم في التعبير: "+c)}return t}
+const FN={SQRT:Math.sqrt,ABS:Math.abs,LN:Math.log,LG10:Math.log10,EXP:Math.exp,TRUNC:Math.trunc,RND:Math.round,ROUND:Math.round,SIN:Math.sin,COS:Math.cos,TAN:Math.tan,ARTAN:Math.atan,
+  MOD:(a,b)=>a%b,MIN:(...a)=>Math.min(...a),MAX:(...a)=>Math.max(...a)};
+const AGG={SUM:a=>sum(a),MEAN:a=>mean(a),SD:a=>sd(a),MIN:a=>Math.min(...a),MAX:a=>Math.max(...a)};
+function compileExpr(src){const T=tokenize(src);let p=0;const pk=()=>T[p],nx=()=>T[p++],isOp=v=>T[p]&&T[p].k==="op"&&T[p].v===v;
+  const ex=(v)=>{if(!isOp(v))throw new Error("توقعت «"+v+"» في التعبير");p++};
+  function pOr(){let l=pAnd();while((T[p]&&T[p].k==="op"&&T[p].v==="|")||(T[p]&&T[p].k==="id"&&!T[p].q&&/^or$/i.test(T[p].v))){p++;const r=pAnd(),a=l;l=row=>(a(row)||r(row))?1:0}return l}
+  function pAnd(){let l=pNot();while((T[p]&&T[p].k==="op"&&T[p].v==="&")||(T[p]&&T[p].k==="id"&&!T[p].q&&/^and$/i.test(T[p].v))){p++;const r=pNot(),a=l;l=row=>(a(row)&&r(row))?1:0}return l}
+  function pNot(){if(isOp("~")||isOp("!")||(T[p]&&T[p].k==="id"&&!T[p].q&&/^not$/i.test(T[p].v))){p++;const e=pNot();return row=>e(row)?0:1}return pCmp()}
+  function pCmp(){let l=pAdd();while(T[p]&&T[p].k==="op"&&["=","==","<>","~=","!=","<",">","<=",">="].includes(T[p].v)){const o=nx().v,r=pAdd(),a=l;l=row=>{const x=a(row),y=r(row);switch(o){case"=":case"==":return x===y?1:0;case"<>":case"~=":case"!=":return x!==y?1:0;case"<":return x<y?1:0;case">":return x>y?1:0;case"<=":return x<=y?1:0;default:return x>=y?1:0}}}return l}
+  function pAdd(){let l=pMul();while(isOp("+")||isOp("-")){const o=nx().v,r=pMul(),a=l;l=o==="+"?row=>{const x=a(row),y=r(row);return(typeof x==="string"||typeof y==="string")?String(x)+String(y):x+y}:row=>a(row)-r(row)}return l}
+  function pMul(){let l=pUn();while(isOp("*")||isOp("/")){const o=nx().v,r=pUn(),a=l;l=o==="*"?row=>a(row)*r(row):row=>{const d=r(row);return d===0?NaN:a(row)/d}}return l}
+  function pUn(){if(isOp("-")){p++;const e=pUn();return row=>-e(row)}if(isOp("+")){p++;return pUn()}return pPow()}
+  function pPow(){const b=pPri();if(isOp("^")||isOp("**")){p++;const e=pUn();return row=>Math.pow(b(row),e(row))}return b}
+  function pPri(){const t=nx();if(!t)throw new Error("التعبير ناقص");
+    if(t.k==="n")return()=>t.v;if(t.k==="s")return()=>t.v;
+    if(t.k==="op"&&t.v==="("){const e=pOr();ex(")");return e}
+    if(t.k==="id"){const up=t.v.toUpperCase();
+      if(!t.q&&isOp("(")){p++;const args=[];if(!isOp(")")){do{args.push(pOr());if(isOp(","))p++;else break}while(true)}ex(")");
+        if(up==="IF"||up==="IFELSE"){need(args.length===3,"IF(شرط, قيمة1, قيمة2)");return row=>args[0](row)?args[1](row):args[2](row)}
+        if(up==="MISSING"){need(args.length===1,"MISSING(متغير)");return row=>{const v=args[0](row);return(v===""||(typeof v==="number"&&isNaN(v)))?1:0}}
+        if(up==="UPPER")return row=>String(args[0](row)).toUpperCase();if(up==="LOWER")return row=>String(args[0](row)).toLowerCase();if(up==="LEN")return row=>String(args[0](row)).length;if(up==="CONCAT")return row=>args.map(a=>a(row)).join("");
+        if(up==="ROUND"&&args.length===2)return row=>{const f=Math.pow(10,args[1](row));return Math.round(args[0](row)*f)/f};
+        if(AGG[up]&&args.length>=1)return row=>{const v=args.map(a=>a(row)).filter(x=>typeof x==="number"&&!isNaN(x));return v.length?AGG[up](v):NaN};
+        if(FN[up])return row=>FN[up](...args.map(a=>a(row)));throw new Error("دالة غير معروفة: "+t.v)}
+      if(!t.q&&/^(sysmis|missing)$/i.test(t.v))return()=>NaN;
+      const ci=cols.findIndex(c=>c.name===t.v)>=0?cols.findIndex(c=>c.name===t.v):cols.findIndex(c=>c.name.toLowerCase()===t.v.toLowerCase());
+      if(ci<0)throw new Error("متغير غير موجود: "+t.v);return isNum(ci)?row=>cv(row,ci):row=>row[ci]}
+    throw new Error("تعبير غير صحيح قرب: "+(t.v))}
+  const f=pOr();if(p<T.length)throw new Error("تعبير غير مفهوم قرب: "+T[p].v);return f}
+function dataChanged(){render();updInfo()}
+function updInfo(){const parts=[];if(SEL.fn)parts.push("تصفية: "+SEL.expr);if(SPLIT!=null&&cols[SPLIT])parts.push("تقسيم حسب: "+cols[SPLIT].name);if(WCOL!=null&&cols[WCOL])parts.push("وزن: "+cols[WCOL].name);$("flt").textContent=parts.join(" | ")}
+specs.compute={data:1,t:"حساب متغير (Compute)",f:[["tn","اسم المتغير الهدف (جديد أو موجود)",null,0,"NEWVAR"],["ex","التعبير. أمثلة: (a+b)/2 ، SQRT(x) ، IF(x>5, \"عالٍ\", \"منخفض\") ، MEAN(a,b,c). الأسماء بين [ ] إن احتوت فراغا",null,0,""],["cond","شرط التنفيذ (اختياري، مثل age>=18)",null,0,""]],run:a=>{need(a.tn&&a.tn.trim(),"اكتب اسم المتغير الهدف");need(a.ex&&a.ex.trim(),"اكتب التعبير");const f=compileExpr(a.ex),cf=a.cond&&a.cond.trim()?compileExpr(a.cond):null;
+  const vals=rows.map(r=>cf&&!cf(r)?null:f(r));const isStr=vals.some(v=>typeof v==="string");
+  let ci=cols.findIndex(c=>c.name===a.tn.trim());if(ci<0){cols.push({name:a.tn.trim(),kind:isStr?"str":"num"});rows.forEach(r=>r.push(""));ci=cols.length-1}
+  let nn=0;rows.forEach((r,i)=>{const v=vals[i];if(v===null)return;if(typeof v==="number"){r[ci]=isNaN(v)||!isFinite(v)?"":String(Math.round(v*1e12)/1e12)}else r[ci]=String(v);nn++});
+  if(isStr)cols[ci].kind="str";dataChanged();show("حساب متغير",`<p>حُسب المتغير <b>${esc(cols[ci].name)}</b> = <code>${esc(a.ex)}</code> لـ ${nn} حالة.</p>`)}};
+specs.select={data:1,t:"اختيار حالات (Select Cases)",f:[["ex","الشرط (اتركه فارغا لاختيار كل الحالات). مثل: age>=18 & sex=\"ذكر\"",null,0,""],["del","حذف الحالات غير المختارة نهائيا (بدل تصفيتها مؤقتا)",null,0,false,"chk"]],run:a=>{const e=(a.ex||"").trim();
+  if(!e){SEL={expr:"",fn:null};updInfo();return show("اختيار الحالات",`<p>أُلغيت التصفية: كل الحالات مستعملة.</p>`)}
+  const f=compileExpr(e);const n0=rows.length,k=rows.filter(r=>f(r)).length;
+  if(a.del){rows=rows.filter(r=>f(r));SEL={expr:"",fn:null};dataChanged();show("حذف الحالات",`<p>بقيت ${k} حالة من ${n0} (حُذفت ${n0-k}).</p>`)}
+  else{SEL={expr:e,fn:f};updInfo();show("اختيار الحالات",`<p>التصفية <code>${esc(e)}</code>: ${k} حالة مختارة من ${n0}. كل التحاليل التالية تستعمل المختارة فقط حتى تُلغى التصفية.</p>`)}}};
+specs.sort={data:1,t:"ترتيب الحالات (Sort Cases)",f:[["y","الترتيب حسب",allO],["o","الاتجاه",()=>'<option value="a">تصاعدي</option><option value="d">تنازلي</option>']],run:a=>{need(a.y!=null,"اختر متغيرا");const ci=+a.y,num_=isNum(ci),d=a.o==="d"?-1:1;
+  const keyed=rows.map((r,i)=>({r,i,m:isMissCell(ci,r[ci]),k:num_?num(r[ci]):String(r[ci])}));keyed.sort((x,y)=>{if(x.m!==y.m)return x.m?1:-1;if(x.m)return x.i-y.i;const c=num_?x.k-y.k:String(x.k).localeCompare(String(y.k),"ar");return c?c*d:x.i-y.i});rows=keyed.map(o=>o.r);dataChanged();show("ترتيب الحالات",`<p>رُتبت الحالات حسب <b>${nm(ci)}</b> (${d>0?"تصاعديا":"تنازليا"})، والقيم المفقودة في الآخر.</p>`)}};
+function parseRecode(txt,isN){const rules=[];txt.split(/\s*;\s*|\n/).filter(s=>s.trim()).forEach(part=>{const i=part.lastIndexOf("=");need(i>0,"صيغة خاطئة في «"+part+"»، المطلوب: القديم=الجديد");const L=part.slice(0,i).trim(),Rr=part.slice(i+1).trim();
+  let to;if(/^sysmis$/i.test(Rr))to={miss:1};else if(/^copy$/i.test(Rr))to={copy:1};else{const q=Rr.match(/^["'](.*)["']$/);to={v:q?q[1]:Rr}}
+  if(/^else$/i.test(L)){rules.push({els:1,to});return}
+  const tests=[];L.split(/\s*,\s*/).forEach(it=>{const th=it.match(/^(lo|lowest|[-+]?[\d.]+)\s+thru\s+(hi|highest|[-+]?[\d.]+)$/i);
+    if(th){tests.push({lo:/^lo/i.test(th[1])?-Infinity:+th[1],hi:/^hi/i.test(th[2])?Infinity:+th[2]})}
+    else if(/^(sysmis|missing)$/i.test(it))tests.push({miss:1});else{const q=it.match(/^["'](.*)["']$/);tests.push({eq:q?q[1]:it})}});
+  rules.push({tests,to})});return rules}
+specs.recode={data:1,t:"إعادة ترميز (Recode)",f:[["src","المتغير المصدر",allO],["tn","اسم متغير جديد (اتركه فارغا للتغيير داخل نفس المتغير)",null,0,""],["rules","القواعد مفصولة بـ ; . أمثلة: 1,2=1 ; 3 thru 5=2 ; lo thru 0=9 ; MISSING=SYSMIS ; ELSE=COPY",null,0,""]],run:a=>{need(a.src!=null,"اختر المتغير");need(a.rules&&a.rules.trim(),"اكتب القواعد");const ci=+a.src,N=isNum(ci),rl=parseRecode(a.rules,N),same=!(a.tn&&a.tn.trim()),els=rl.find(r=>r.els);
+  const out=rows.map(r=>{const raw=r[ci],miss=isMissCell(ci,raw);let hit=null;
+    for(const R of rl){if(R.els)continue;for(const t of R.tests){if(t.miss?miss:(miss?false:t.lo!==undefined?(N&&num(raw)>=t.lo&&num(raw)<=t.hi):(N&&!isNaN(num(t.eq))?num(raw)===num(t.eq):String(raw).trim()===t.eq.trim()))){hit=R;break}}if(hit)break}
+    if(!hit&&els&&!miss)hit=els;if(!hit)return same?raw:"";
+    return hit.to.miss?"":hit.to.copy?raw:hit.to.v});
+  const allNum=out.every(v=>v===""||v==null||!isNaN(num(v)));let t=ci;
+  if(same){rows.forEach((r,i)=>r[ci]=out[i]);cols[ci].kind=allNum?"num":"str"}else{t=cols.findIndex(c=>c.name===a.tn.trim());if(t<0){cols.push({name:a.tn.trim()});rows.forEach(r=>r.push(""));t=cols.length-1}rows.forEach((r,i)=>r[t]=out[i]);cols[t].kind=allNum?"num":"str";if(!allNum)cols[t].vl=undefined}
+  if(same){cols[ci].vl=undefined}dataChanged();show("إعادة الترميز",`<p>${same?"غُيّر المتغير":"أُنشئ المتغير"} <b>${esc(cols[t].name)}</b> بالقواعد: <code>${esc(a.rules)}</code>. ${same?"القيم غير المذكورة تبقى كما هي.":"القيم غير المذكورة تصير مفقودة ما لم تضع ELSE=COPY."}</p>`)}};
+specs.rank={data:1,t:"ترتيب الرتب (Rank Cases)",f:[["y","المتغير",numO],["o","الاتجاه",()=>'<option value="a">رتبة 1 لأصغر قيمة</option><option value="d">رتبة 1 لأكبر قيمة</option>']],run:a=>{need(a.y!=null,"اختر متغيرا");const ci=+a.y,idx=[],v=[];rows.forEach((r,i)=>{const x=cv(r,ci);if(!isNaN(x)){idx.push(i);v.push(a.o==="d"?-x:x)}});const rk=ranks(v),n=addVar("R"+cols[ci].name,rows.map(()=>NaN));const c=cols.findIndex(q=>q.name===n);idx.forEach((ri,j)=>rows[ri][c]=String(rk[j]));dataChanged();show("الرتب",`<p>حُفظت الرتب (المتوسطة عند التعادل) في المتغير <b>${esc(n)}</b>.</p>`)}};
+specs.delvars={data:1,t:"حذف متغيرات",f:[["v","المتغيرات المراد حذفها",allO,1]],run:a=>{need(a.v.length,"اختر متغيرا");need(a.v.length<cols.length,"لا يمكن حذف كل المتغيرات");const s=new Set(a.v),names=a.v.map(i=>cols[i].name);cols=cols.filter((_,i)=>!s.has(i));rows=rows.map(r=>r.filter((_,i)=>!s.has(i)));if(SPLIT!=null&&s.has(SPLIT))SPLIT=null;if(WCOL!=null&&s.has(WCOL))WCOL=null;SPLIT=SPLIT==null?null:SPLIT-[...s].filter(i=>i<SPLIT).length;WCOL=WCOL==null?null:WCOL-[...s].filter(i=>i<WCOL).length;SEL={expr:"",fn:null};dataChanged();show("حذف متغيرات",`<p>حُذفت: ${names.map(esc).join("، ")}. أُلغيت تصفية الحالات إن وُجدت.</p>`)}};
+specs.split={data:1,t:"تقسيم الملف (Split File)",f:[["g","تقسيم التحاليل حسب (اختر «بدون» للإلغاء)",optNone]],run:a=>{SPLIT=a.g==null?null:+a.g;updInfo();show("تقسيم الملف",SPLIT==null?`<p>أُلغي التقسيم.</p>`:`<p>كل تحليل يُنفَّذ الآن منفصلا لكل قيمة من <b>${nm(SPLIT)}</b> (النتائج تظهر بعنوان كل مجموعة). الحفظ كمتغيرات مُعطَّل أثناء التقسيم.</p>`)}};
+specs.weight={data:1,t:"ترجيح الحالات (Weight Cases)",f:[["w","متغير تكرار الوزن (اختر «بدون» للإلغاء)",()=>'<option value="">(بدون)</option>'+nameOpts(i=>isNum(i))]],run:a=>{WCOL=a.w==null?null:+a.w;updInfo();show("ترجيح الحالات",WCOL==null?`<p>أُلغي الترجيح.</p>`:`<p>الوزن = <b>${nm(WCOL)}</b> كأوزان تكرار: تُكرَّر كل حالة بقدر وزنها (مقرّبا لأقرب عدد صحيح، والأوزان ≤ 0 أو المفقودة تُستبعد) قبل كل تحليل، فتظهر N المرجّحة. هذا يطابق Weight Cases في SPSS للأوزان التكرارية الصحيحة.</p>`)}};
+function effRows(){let rs=rows;if(SEL.fn)rs=rs.filter(r=>SEL.fn(r));if(WCOL!=null){const o=[];rs.forEach(r=>{const w=Math.round(cv(r,WCOL));if(w>0)for(let k=0;k<w;k++)o.push(r)});rs=o}return rs}
+function runWrapped(s,a){if(s.data||(SEL.fn==null&&WCOL==null&&SPLIT==null)){try{s.run(a)}catch(e){show("خطأ",`<p>${esc(e.message)}</p>`)}return}
+  const orig=rows,origShow=show,base=effRows();if(SPLIT!=null)a.save=false;
+  try{ if(SPLIT==null){rows=base;const tag=[SEL.fn?"حالات مختارة":"",WCOL!=null?"مرجّح":""].filter(Boolean).join("، ");show=(t,h,d)=>origShow(t+` [${tag}]`,h,d);s.run(a)}
+    else{const m=new Map();base.forEach(r=>{if(isMissCell(SPLIT,r[SPLIT]))return;const k=r[SPLIT];if(!m.has(k))m.set(k,[]);m.get(k).push(r)});
+      const ks=[...m.keys()].sort((p,q)=>isNum(SPLIT)?num(p)-num(q):String(p).localeCompare(String(q),"ar"));need(ks.length>0,"متغير التقسيم بلا قيم");const res={};
+      ks.reverse().forEach(k=>{rows=m.get(k);show=(t,h,d)=>{res[k]=d;origShow(t+` [${cols[SPLIT].name} = ${lab(SPLIT,k)}]`,h,d)};try{s.run(a)}catch(e){origShow("خطأ ["+lab(SPLIT,k)+"]",`<p>${esc(e.message)}</p>`)}});window.LAST=res}}
+  catch(e){origShow("خطأ",`<p>${esc(e.message)}</p>`)}finally{rows=orig;show=origShow}}
+
+/* ============ Aggregate / Restructure / Merge ============ */
+const AGGF={mean:["المتوسط",a=>mean(a)],sum:["المجموع",a=>sum(a)],sd:["الانحراف المعياري",a=>a.length>1?sd(a):NaN],min:["الأدنى",a=>Math.min(...a)],max:["الأعلى",a=>Math.max(...a)],median:["الوسيط",a=>quant(a,.5)],count:["العدد",a=>a.length],first:["الأول",a=>a[0]],last:["الأخير",a=>a[a.length-1]]};
+specs.aggregate={data:1,t:"تجميع البيانات (Aggregate)",f:[["b","متغيرات التجميع (Break)",allO,1],["v","المتغيرات المراد تلخيصها (رقمية)",numO,1],["fn","الدالة",()=>Object.entries(AGGF).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")],["rep","استبدال البيانات بالملف المجمّع (وإلا تُضاف أعمدة لكل حالة)",null,0,true,"chk"]],run:a=>{need(a.b.length,"اختر متغير تجميع");need(a.v.length,"اختر متغيرا للتلخيص");const f=AGGF[a.fn][1],key=r=>a.b.map(i=>String(r[i])).join("\u0001"),m=new Map();rows.forEach(r=>{const k=key(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)});
+  const res=new Map();m.forEach((rs,k)=>res.set(k,a.v.map(i=>{const x=rs.map(r=>cv(r,i)).filter(v=>!isNaN(v));return a.fn==="count"?rs.length:(x.length?f(x):NaN)})));const nn=a.v.map(i=>cols[i].name+"_"+a.fn);
+  if(a.rep){const nc=a.b.map(i=>({...cols[i]})).concat(nn.map(n=>({name:n,kind:"num"}))),nr=[...m.keys()].map(k=>m.get(k)[0]).map(r0=>a.b.map(i=>r0[i]).concat(res.get(key(r0)).map(v=>isNaN(v)?"":String(v))));const n0=rows.length;cols=nc;rows=nr;SEL={expr:"",fn:null};SPLIT=null;WCOL=null;dataChanged();show("التجميع",`<p>صار الملف ${rows.length} مجموعة (من ${n0} حالة): ${nn.map(esc).join("، ")}.</p>`)}
+  else{nn.forEach((n,j)=>{cols.push({name:n,kind:"num"});rows.forEach(r=>r.push(String(res.get(key(r))[j]===undefined||isNaN(res.get(key(r))[j])?"":res.get(key(r))[j])))});dataChanged();show("التجميع",`<p>أُضيفت الأعمدة: ${nn.map(esc).join("، ")}.</p>`)}}};
+specs.varstocases={data:1,t:"إعادة هيكلة: متغيرات إلى حالات (Wide → Long)",f:[["v","المتغيرات المراد تحويلها إلى حالات",numO,1],["idn","اسم متغير المؤشر",null,0,"index"],["vn","اسم متغير القيمة",null,0,"value"]],run:a=>{need(a.v.length>=2,"اختر متغيرين على الأقل");const keep=cols.map((_,i)=>i).filter(i=>!a.v.includes(i)),nr=[];rows.forEach(r=>a.v.forEach(i=>nr.push(keep.map(k=>r[k]).concat([cols[i].name,r[i]]))));const nc=keep.map(k=>({...cols[k]})).concat([{name:a.idn||"index",kind:"str"},{name:a.vn||"value",kind:"num"}]);cols=nc;rows=nr;dataChanged();show("إعادة الهيكلة",`<p>${rows.length} حالة بعد التحويل. أعمدة محفوظة: ${keep.length}.</p>`)}};
+specs.casestovars={data:1,t:"إعادة هيكلة: حالات إلى متغيرات (Long → Wide)",f:[["id","متغير هوية الوحدة",allO],["ix","متغير المؤشر (يصير أعمدة)",allO],["v","متغير القيمة",numO]],run:a=>{need(a.id!=null&&a.ix!=null&&a.v!=null,"اختر المتغيرات الثلاثة");const lv=levelsOf(+a.ix,rows),ids=[...new Set(rows.map(r=>String(r[+a.id])))],mp=new Map();rows.forEach(r=>mp.set(String(r[+a.id])+"\u0001"+String(r[+a.ix]),r[+a.v]));
+  const nc=[{...cols[+a.id]}].concat(lv.map(l=>({name:cols[+a.v].name+"_"+l,kind:"num"})));cols=nc;rows=ids.map(id=>[id].concat(lv.map(l=>mp.get(id+"\u0001"+l)??"")));dataChanged();show("إعادة الهيكلة",`<p>${rows.length} وحدة و ${lv.length} عمود قيم.</p>`)}};
+let SECOND=null;
+async function loadSecond(f){const st=[cols,rows,meta];try{await handleFile(f);SECOND={name:f.name,cols:cols,rows:rows}}finally{[cols,rows,meta]=st;render()}document.querySelector("#out .blk")&&document.querySelector("#out .blk").remove();updOutline();dlg("merge")}
+function mergeFile(){const i=document.createElement("input");i.type="file";i.accept=".csv,.txt,.tsv,.xlsx,.sav,.zsav";i.onchange=()=>{if(i.files[0])loadSecond(i.files[0])};i.click()}
+specs.merge={data:1,t:"دمج ملفات (Merge)",f:[["mode","نوع الدمج",()=>`<option value="cases">إضافة حالات (أعمدة بنفس الاسم تُطابَق)</option><option value="vars">إضافة متغيرات بمفتاح (يجب أن يكون اسم المفتاح نفسه في الملفين)</option>`],["key","متغير المفتاح (لإضافة المتغيرات)",()=>'<option value="">-</option>'+nameOpts(i=>true)]],run:a=>{need(SECOND,"افتح الملف الثاني أولا من القائمة بيانات > دمج");const S=SECOND;
+  if(a.mode==="cases"){const names=cols.map(c=>c.name);S.cols.forEach(c=>{if(!names.includes(c.name)){cols.push({...c});rows.forEach(r=>r.push(""));names.push(c.name)}});const idx=S.cols.map(c=>names.indexOf(c.name));const n0=rows.length;S.rows.forEach(sr=>{const r=cols.map(()=>"");idx.forEach((k,j)=>r[k]=sr[j]);rows.push(r)});dataChanged();show("دمج حالات",`<p>أُضيفت ${S.rows.length} حالة من ${esc(S.name)} (المجموع ${rows.length}، كانت ${n0}). أعمدة جديدة: ${cols.length-names.length+S.cols.filter(c=>!0).length-S.cols.length}.</p>`)}
+  else{need(a.key!=null&&a.key!=="","اختر متغير المفتاح");const kn=cols[+a.key].name,sk=S.cols.findIndex(c=>c.name===kn);need(sk>=0,"المفتاح غير موجود في الملف الثاني");const mp=new Map();let dup=0;S.rows.forEach(r=>{const k=String(r[sk]);if(mp.has(k))dup++;else mp.set(k,r)});
+    const addC=S.cols.map((c,j)=>[c,j]).filter(([c,j])=>j!==sk&&!cols.some(q=>q.name===c.name));addC.forEach(([c])=>cols.push({...c}));let hit=0;rows.forEach(r=>{const s=mp.get(String(r[+a.key]));if(s)hit++;addC.forEach(([c,j])=>r.push(s?s[j]:""))});dataChanged();show("دمج متغيرات",`<p>أُضيفت ${addC.length} متغير؛ ${hit} من ${rows.length} حالة وجدت مطابقا${dup?`؛ تنبيه: ${dup} مفتاحا مكررا في الملف الثاني (استُعمل أول سجل)`:""}.</p>`)}}};
+/* ============ لوجستي متعدد الفئات ============ */
+function runMNL(a){need(a.y!=null,"اختر المتغير التابع");const covs=a.cov||[],facs=a.fac||[];need(covs.length+facs.length>0,"اختر مستقلا واحدا على الأقل");
+  const ridx=rows.filter(r=>!isMissCell(+a.y,r[+a.y])&&covs.every(c=>!isNaN(cv(r,c)))&&facs.every(f=>!isMissCell(f,r[f]))),yl=levelsOf(+a.y,ridx),K=yl.length;need(K>=3,"المتغير التابع يحتاج 3 فئات أو أكثر (للثنائي استعمل اللوجستي الثنائي)");
+  const D=designFrom(ridx,covs,facs),X=D.X.map(r=>[1,...r]),n=X.length,p=X[0].length,yi=ridx.map(r=>yl.indexOf(String(r[+a.y]))),m=K-1;let b=new Array(m*p).fill(0),ll=-Infinity,conv=false,Hm;
+  const probs=b=>X.map(x=>{const e=[];for(let k=0;k<m;k++)e.push(Math.exp(Math.min(700,sum(x.map((v,j)=>v*b[k*p+j])))));const s=1+sum(e);return e.map(v=>v/s).concat([1/s])});
+  const loglik=P=>sum(yi.map((c,i)=>Math.log(Math.max(P[i][c],1e-300))));
+  for(let it=0;it<100;it++){const P=probs(b),g=new Array(m*p).fill(0);Hm=Array.from({length:m*p},()=>new Array(m*p).fill(0));
+    for(let i=0;i<n;i++)for(let k=0;k<m;k++){const rk=(yi[i]===k?1:0)-P[i][k];for(let j=0;j<p;j++){g[k*p+j]+=X[i][j]*rk;for(let l=0;l<m;l++){const w=P[i][k]*((k===l?1:0)-P[i][l]);for(let q=0;q<p;q++)Hm[k*p+j][l*p+q]+=w*X[i][j]*X[i][q]}}}
+    const nll=loglik(P);if(it>0&&Math.abs(nll-ll)<1e-11){ll=nll;conv=true;break}ll=nll;const Hi=minv(Hm),st=Hi.map(r=>sum(r.map((v,j)=>v*g[j])));b=b.map((v,j)=>v+st[j]);if(Math.max(...b.map(Math.abs))>50)break}
+  const P=probs(b);ll=loglik(P);Hm=Array.from({length:m*p},()=>new Array(m*p).fill(0));for(let i=0;i<n;i++)for(let k=0;k<m;k++)for(let l=0;l<m;l++){const w=P[i][k]*((k===l?1:0)-P[i][l]);for(let j=0;j<p;j++)for(let q=0;q<p;q++)Hm[k*p+j][l*p+q]+=w*X[i][j]*X[i][q]}
+  const cov=minv(Hm),se=b.map((_,i)=>Math.sqrt(cov[i][i])),cnt=yl.map((_,k)=>yi.filter(v=>v===k).length),ll0=sum(cnt.map(c=>c*Math.log(c/n))),chi=2*(ll-ll0),dfm=m*(p-1),cs=1-Math.exp(2*(ll0-ll)/n),nag=cs/(1-Math.exp(2*ll0/n)),names=["(الثابت)"].concat(D.names);
+  const cl=yl.map(()=>new Array(K).fill(0));yi.forEach((c,i)=>{let bi=0;P[i].forEach((v,k)=>{if(v>P[i][bi])bi=k});cl[c][bi]++});
+  const coef=[];for(let k=0;k<m;k++)for(let j=0;j<p;j++){const B=b[k*p+j],s=se[k*p+j];coef.push({cat:yl[k],name:names[j],B,se:s,wald:(B/s)**2,p:pChi((B/s)**2,1),or:Math.exp(B)})}
+  const R={n,ll,ll0,chi,df:dfm,pChi:pChi(chi,dfm),cs,nag,coef,cl,acc:sum(cl.map((r,i)=>r[i]))/n,conv,levels:yl,b,se};
+  show("الانحدار اللوجستي متعدد الفئات",`<p>المتغير التابع: <b>${nm(+a.y)}</b>، الفئة المرجعية: <b>${esc(lab(+a.y,yl[K-1]))}</b>، N = ${n}</p>`+(conv?"":`<p class="sig">تحذير: لم يتقارب التقدير.</p>`)+tbl(["-2LL (الفارغ)","-2LL (النهائي)","χ²","df","p","Cox & Snell","Nagelkerke"],[[fmt(-2*ll0),fmt(-2*ll),fmt(chi),dfm,fp(R.pChi),fmt(cs),fmt(nag)]])+
+   `<b>تقديرات المعاملات</b>`+tbl(["الفئة","المتغير","B","خطأ معياري","Wald","p","Exp(B)"],coef.map(c=>[esc(lab(+a.y,c.cat)),esc(c.name),fmt(c.B),fmt(c.se),fmt(c.wald),fp(c.p),fmt(c.or)]))+`<b>جدول التصنيف</b>`+tbl(["المشاهد \\ المتوقع"].concat(yl.map(l=>esc(lab(+a.y,l)))).concat(["% صحيح"]),cl.map((r,i)=>[esc(lab(+a.y,yl[i]))].concat(r).concat([fmt(r[i]/sum(r)*100,1)]))),R)}
+specs.mnl={t:"الانحدار اللوجستي متعدد الفئات",f:[["y","المتغير التابع (3 فئات أو أكثر)",catO],["cov","المتغيرات الكمية",numO,1],["fac","المتغيرات الفئوية",catO,1]],run:runMNL};
+/* ============ لوجستي ترتيبي (ارتباط logit، SPSS PLUM) ============ */
+function runOrd(a){need(a.y!=null,"اختر المتغير التابع");const covs=a.cov||[],facs=a.fac||[];need(covs.length+facs.length>0,"اختر مستقلا واحدا على الأقل");
+  const ridx=rows.filter(r=>!isMissCell(+a.y,r[+a.y])&&covs.every(c=>!isNaN(cv(r,c)))&&facs.every(f=>!isMissCell(f,r[f]))),yl=levelsOf(+a.y,ridx),K=yl.length;need(K>=3,"يلزم 3 فئات مرتبة أو أكثر");
+  const D=designFrom(ridx,covs,facs),X=D.X,n=X.length,p=X[0].length,yi=ridx.map(r=>yl.indexOf(String(r[+a.y]))),cnt=yl.map((_,k)=>yi.filter(v=>v===k).length);
+  const sg=z=>1/(1+Math.exp(-z));
+  const LL=th=>{const t=th.slice(0,K-1),be=th.slice(K-1);for(let j=1;j<t.length;j++)if(t[j]<=t[j-1])return-Infinity;let s=0;for(let i=0;i<n;i++){const eta=sum(X[i].map((v,j)=>v*be[j])),c=yi[i],up=c===K-1?1:sg(t[c]-eta),lo=c===0?0:sg(t[c-1]-eta);s+=Math.log(Math.max(up-lo,1e-300))}return s};
+  let cum=0,th=[];for(let k=0;k<K-1;k++){cum+=cnt[k]/n;th.push(Math.log(cum/(1-cum)))}th=th.concat(new Array(p).fill(0));const np=th.length;
+  const grad=(f,x,h=1e-5)=>x.map((_,i)=>{const a1=[...x],b1=[...x];a1[i]+=h;b1[i]-=h;return(f(a1)-f(b1))/(2*h)});
+  const hess=(f,x,h=1e-4)=>{const H=Array.from({length:np},()=>new Array(np).fill(0)),f0=f(x);for(let i=0;i<np;i++)for(let j=i;j<np;j++){const g=(di,dj)=>{const z=[...x];z[i]+=di;z[j]+=dj;return f(z)};const v=i===j?(g(h,0)-2*f0+g(-h,0))/(h*h):(g(h,h)-g(h,-h)-g(-h,h)+g(-h,-h))/(4*h*h);H[i][j]=H[j][i]=v}return H};
+  let ll=LL(th),conv=false;
+  for(let it=0;it<200;it++){const g=grad(LL,th),H=hess(LL,th);let st;try{const Hi=minv(H.map(r=>r.map(v=>-v)));st=Hi.map(r=>sum(r.map((v,j)=>v*g[j])))}catch(e){break}let s=1,nl=-Infinity,nt;for(let h=0;h<40;h++){nt=th.map((v,j)=>v+s*st[j]);nl=LL(nt);if(nl>=ll-1e-12)break;s/=2}if(!(nl>=ll-1e-12))break;const d=Math.abs(nl-ll);th=nt;ll=nl;if(d<1e-12){conv=true;break}}
+  const H=hess(LL,th),cov=minv(H.map(r=>r.map(v=>-v))),se=th.map((_,i)=>Math.sqrt(cov[i][i])),ll0=sum(cnt.map(c=>c*Math.log(c/n))),chi=2*(ll-ll0),cs=1-Math.exp(2*(ll0-ll)/n),nag=cs/(1-Math.exp(2*ll0/n));
+  const names=D.names,rowsT=[],rowsB=[];for(let k=0;k<K-1;k++){const z=(th[k]/se[k])**2;rowsT.push(["["+esc(nm_(a.y))+" = "+esc(lab(+a.y,yl[k]))+"]",fmt(th[k]),fmt(se[k]),fmt(z),fp(pChi(z,1))])}
+  for(let j=0;j<p;j++){const B=th[K-1+j],s=se[K-1+j],z=(B/s)**2;rowsB.push([esc(names[j]),fmt(B),fmt(s),fmt(z),fp(pChi(z,1)),fmt(Math.exp(B))])}
+  function nm_(i){return cols[i].name}
+  const R={n,ll,ll0,chi,df:p,pChi:pChi(chi,p),cs,nag,thresholds:th.slice(0,K-1),beta:th.slice(K-1),seT:se.slice(0,K-1),seB:se.slice(K-1),conv,levels:yl};
+  show("الانحدار اللوجستي الترتيبي",`<p>المتغير التابع: <b>${nm(+a.y)}</b> (${K} فئات مرتبة: ${yl.map(l=>esc(lab(+a.y,l))).join(" < ")})، ارتباط logit، N = ${n}. النموذج: logit P(Y ≤ j) = θ_j − Xβ.</p>`+(conv?"":`<p class="sig">تحذير: لم يتقارب التقدير.</p>`)+tbl(["-2LL (الفارغ)","-2LL (النهائي)","χ²","df","p","Cox & Snell","Nagelkerke"],[[fmt(-2*ll0),fmt(-2*ll),fmt(chi),p,fp(R.pChi),fmt(cs),fmt(nag)]])+`<b>العتبات</b>`+tbl(["العتبة","التقدير","خطأ معياري","Wald","p"],rowsT)+`<b>المواقع (المعاملات)</b>`+tbl(["المتغير","التقدير","خطأ معياري","Wald","p","Exp(B)"],rowsB),R)}
+specs.ord={t:"الانحدار اللوجستي الترتيبي",f:[["y","المتغير التابع (ترتيبي، قيمه مرتبة)",catO],["cov","المتغيرات الكمية",numO,1],["fac","المتغيرات الفئوية",catO,1]],run:runOrd};
+/* ============ البقاء: Kaplan-Meier و Cox ============ */
+function survTable(t,e){const idx=t.map((_,i)=>i).sort((a,b)=>t[a]-t[b]),T=idx.map(i=>t[i]),E=idx.map(i=>e[i]),n=T.length;let S=1,gw=0,i=0,atRisk=n;const out=[];
+  while(i<n){let j=i,d=0,c=0;while(j<n&&T[j]===T[i]){if(E[j])d++;else c++;j++}if(d>0){S*=1-d/atRisk;gw+=d/(atRisk*(atRisk-d)||Infinity);out.push({t:T[i],n:atRisk,d,S,se:S*Math.sqrt(gw)})}atRisk-=d+c;i=j}return out}
+function kmMedian(tab){const r=tab.find(x=>x.S<=0.5);return r?r.t:NaN}
+function runKM(a){need(a.t!=null&&a.e!=null,"اختر متغير الزمن ومتغير الحدث");const ev=String(a.ev||"1").trim();const idx=rows.filter(r=>!isNaN(cv(r,+a.t))&&!isMissCell(+a.e,r[+a.e])&&(a.g==null||!isMissCell(+a.g,r[+a.g])));need(idx.length>2,"بيانات غير كافية");
+  const gs=a.g==null?[null]:levelsOf(+a.g,idx),R={groups:{}};let h=`<p>الزمن: <b>${nm(+a.t)}</b>، الحدث: <b>${nm(+a.e)}</b> = ${esc(ev)} (غير ذلك = مراقَب/منقطع)${a.g!=null?`، العوامل: ${nm(+a.g)}`:""}</p>`,sumRows=[],curves=[];
+  gs.forEach(g=>{const rs=g==null?idx:idx.filter(r=>String(r[+a.g])===g),t=rs.map(r=>cv(r,+a.t)),e=rs.map(r=>String(r[+a.e]).trim()===ev?1:0),tab=survTable(t,e),med=kmMedian(tab);R.groups[g??"all"]={tab,median:med,n:rs.length,events:sum(e)};
+    sumRows.push([g==null?"الكل":esc(lab(+a.g,g)),rs.length,sum(e),rs.length-sum(e),fmt((rs.length-sum(e))/rs.length*100,1)+"%",isNaN(med)?"غير مقدّر":fmt(med)]);curves.push({g,tab,t});
+    h+=`<b>جدول الحياة${g==null?"":" - "+esc(lab(+a.g,g))}</b>`+tbl(["الزمن","المعرضون للخطر","الأحداث","S(t)","خطأ معياري"],tab.slice(0,40).map(x=>[fmt(x.t),x.n,x.d,fmt(x.S),fmt(x.se)]))+(tab.length>40?`<p class="note">عُرضت أول 40 نقطة حدث من ${tab.length}.</p>`:"")});
+  h=h.split("<b>جدول الحياة")[0]+tbl(["المجموعة","N","الأحداث","المنقطعون","% منقطع","الوسيط (S ≤ 0.5)"],sumRows)+"<b>جدول الحياة"+h.split("<b>جدول الحياة").slice(1).join("<b>جدول الحياة");
+  if(gs.length>1){const times=[...new Set(idx.filter(r=>String(r[+a.e]).trim()===ev).map(r=>cv(r,+a.t)))].sort((p,q)=>p-q),k=gs.length,T=idx.map(r=>cv(r,+a.t)),E=idx.map(r=>String(r[+a.e]).trim()===ev?1:0),G=idx.map(r=>gs.indexOf(String(r[+a.g]))),O=new Array(k).fill(0),Ex=new Array(k).fill(0),V=Array.from({length:k},()=>new Array(k).fill(0));
+    times.forEach(tt=>{const nk=new Array(k).fill(0),dk=new Array(k).fill(0);T.forEach((x,i)=>{if(x>=tt)nk[G[i]]++;if(x===tt&&E[i])dk[G[i]]++});const N=sum(nk),d=sum(dk);if(N<2)return;for(let i=0;i<k;i++){O[i]+=dk[i];Ex[i]+=d*nk[i]/N;for(let j=0;j<k;j++)V[i][j]+=d*(N-d)/(N-1)*nk[i]/N*((i===j?1:0)-nk[j]/N)}});
+    const z=O.slice(0,k-1).map((o,i)=>o-Ex[i]),Vs=V.slice(0,k-1).map(r=>r.slice(0,k-1)),chi=sum(minv(Vs).map((r,i)=>z[i]*sum(r.map((v,j)=>v*z[j])))),p=pChi(chi,k-1);R.logrank={chi,df:k-1,p};h+=`<b>اختبار Log Rank (Mantel-Cox) للمقارنة بين المجموعات</b>`+tbl(["χ²","df","p"],[[fmt(chi),k-1,fp(p)]])}
+  let xmax=Math.max(...idx.map(r=>cv(r,+a.t)));let s=axisY(0,1)+[0,.25,.5,.75,1].map(f=>`<text x="${sx(f*xmax,0,xmax)}" y="${H-PB+14}" font-size="11" text-anchor="middle">${fmt(f*xmax,1)}</text>`).join("");
+  curves.forEach((c,ci)=>{let pts=[`${sx(0,0,xmax)},${sy(1,0,1)}`],prev=1;c.tab.forEach(x=>{pts.push(`${sx(x.t,0,xmax)},${sy(prev,0,1)}`,`${sx(x.t,0,xmax)},${sy(x.S,0,1)}`);prev=x.S});pts.push(`${sx(Math.max(...c.t),0,xmax)},${sy(prev,0,1)}`);s+=`<polyline fill="none" stroke="${pal[ci%pal.length]}" stroke-width="2.2" points="${pts.join(" ")}"/>`;if(gs.length>1)s+=`<text x="${W-PR-8}" y="${PT+14+ci*15}" text-anchor="end" font-size="11" fill="${pal[ci%pal.length]}">${esc(lab(+a.g,c.g))}</text>`});
+  h+=svg(s,"منحنى البقاء (Kaplan-Meier)","الزمن","احتمال البقاء");show("تحليل البقاء: Kaplan-Meier",h,R)}
+specs.km={t:"تحليل البقاء: Kaplan-Meier",f:[["t","متغير الزمن",numO],["e","متغير الحالة (الحدث)",allO],["ev","قيمة الحدث في متغير الحالة",null,0,"1"],["g","العامل (اختياري)",()=>'<option value="">(بدون)</option>'+catO()]],run:runKM};
+function runCox(a){need(a.t!=null&&a.e!=null,"اختر متغير الزمن والحالة");const covs=a.cov||[],facs=a.fac||[];need(covs.length+facs.length>0,"اختر متغيرا مستقلا");const ev=String(a.ev||"1").trim();
+  const ridx=rows.filter(r=>!isNaN(cv(r,+a.t))&&!isMissCell(+a.e,r[+a.e])&&covs.every(c=>!isNaN(cv(r,c)))&&facs.every(f=>!isMissCell(f,r[f]))),D=designFrom(ridx,covs,facs),X=D.X,n=X.length,p=X[0].length,T=ridx.map(r=>cv(r,+a.t)),E=ridx.map(r=>String(r[+a.e]).trim()===ev?1:0);
+  const times=[...new Set(T.filter((_,i)=>E[i]))].sort((x,y)=>x-y);let b=new Array(p).fill(0),ll=-Infinity,conv=false,info;
+  const calc=b=>{const eta=X.map(x=>sum(x.map((v,j)=>v*b[j]))),w=eta.map(Math.exp);let l=0;const g=new Array(p).fill(0),H=Array.from({length:p},()=>new Array(p).fill(0));
+    times.forEach(tt=>{const d=[],R=[];T.forEach((x,i)=>{if(x>=tt)R.push(i);if(x===tt&&E[i])d.push(i)});let s0=0;const s1=new Array(p).fill(0),s2=Array.from({length:p},()=>new Array(p).fill(0));R.forEach(i=>{s0+=w[i];for(let j=0;j<p;j++){s1[j]+=w[i]*X[i][j];for(let q=0;q<p;q++)s2[j][q]+=w[i]*X[i][j]*X[i][q]}});
+      d.forEach(i=>{l+=eta[i]});l-=d.length*Math.log(s0);for(let j=0;j<p;j++){d.forEach(i=>g[j]+=X[i][j]);g[j]-=d.length*s1[j]/s0;for(let q=0;q<p;q++)H[j][q]+=d.length*(s2[j][q]/s0-s1[j]*s1[q]/(s0*s0))}});return{l,g,H}};
+  for(let it=0;it<50;it++){const c=calc(b);info=c.H;ll=c.l;const st=minv(c.H).map(r=>sum(r.map((v,j)=>v*c.g[j])));let s=1,nb;for(let h=0;h<30;h++){nb=b.map((v,j)=>v+s*st[j]);if(calc(nb).l>=ll-1e-12)break;s/=2}const d=Math.max(...nb.map((v,j)=>Math.abs(v-b[j])));b=nb;if(d<1e-10){conv=true;break}}
+  const fin=calc(b),cov=minv(fin.H),se=b.map((_,i)=>Math.sqrt(cov[i][i])),ll0=calc(new Array(p).fill(0)).l,chi=2*(fin.l-ll0);
+  const coef=b.map((B,i)=>({name:D.names[i],B,se:se[i],wald:(B/se[i])**2,p:pChi((B/se[i])**2,1),hr:Math.exp(B),lo:Math.exp(B-1.959964*se[i]),hi:Math.exp(B+1.959964*se[i])})),R={n,events:sum(E),ll:fin.l,ll0,chi,df:p,pChi:pChi(chi,p),coef,conv};
+  show("انحدار كوكس (Cox)",`<p>الزمن: <b>${nm(+a.t)}</b>، الحدث: <b>${nm(+a.e)}</b> = ${esc(ev)}. N = ${n}، الأحداث = ${R.events}. التعادلات بطريقة Breslow.</p>`+(conv?"":`<p class="sig">تحذير: لم يتقارب التقدير.</p>`)+tbl(["-2LL","χ² للنموذج (Omnibus)","df","p"],[[fmt(-2*fin.l),fmt(chi),p,fp(R.pChi)]])+tbl(["المتغير","B","خطأ معياري","Wald","p","Exp(B)","فاصل ثقة 95% لـ Exp(B)"],coef.map(c=>[esc(c.name),fmt(c.B),fmt(c.se),fmt(c.wald),fp(c.p),fmt(c.hr),`[${fmt(c.lo)} ; ${fmt(c.hi)}]`])),R)}
+specs.cox={t:"انحدار كوكس للمخاطر النسبية",f:[["t","متغير الزمن",numO],["e","متغير الحالة (الحدث)",allO],["ev","قيمة الحدث",null,0,"1"],["cov","المتغيرات الكمية",numO,1],["fac","المتغيرات الفئوية",catO,1]],run:runCox};
+/* ============ التحليل التمييزي (Discriminant) ============ */
+function chol(A){const n=A.length,L=Array.from({length:n},()=>new Array(n).fill(0));for(let i=0;i<n;i++)for(let j=0;j<=i;j++){let s=A[i][j];for(let k=0;k<j;k++)s-=L[i][k]*L[j][k];if(i===j){if(s<=0)throw new Error("المصفوفة غير موجبة (متغيرات مترابطة تماما)");L[i][i]=Math.sqrt(s)}else L[i][j]=s/L[j][j]}return L}
+function runLDA(a){need(a.g!=null&&a.v.length>=1,"اختر متغير التصنيف ومتغيرا مميّزا");const ridx=rows.filter(r=>!isMissCell(+a.g,r[+a.g])&&a.v.every(i=>!isNaN(cv(r,i)))),gl=levelsOf(+a.g,ridx),k=gl.length,p=a.v.length,N=ridx.length;need(k>=2,"يلزم مجموعتان على الأقل");need(N>p+k,"عدد الحالات غير كاف");
+  const X=ridx.map(r=>a.v.map(i=>cv(r,i))),G=ridx.map(r=>gl.indexOf(String(r[+a.g]))),ng=gl.map((_,c)=>G.filter(x=>x===c).length),gm=gl.map((_,c)=>a.v.map((_,j)=>mean(X.filter((_,i)=>G[i]===c).map(x=>x[j])))),tm=a.v.map((_,j)=>mean(X.map(x=>x[j])));
+  const W=Array.from({length:p},()=>new Array(p).fill(0)),B=Array.from({length:p},()=>new Array(p).fill(0));X.forEach((x,i)=>{for(let j=0;j<p;j++)for(let q=0;q<p;q++)W[j][q]+=(x[j]-gm[G[i]][j])*(x[q]-gm[G[i]][q])});gl.forEach((_,c)=>{for(let j=0;j<p;j++)for(let q=0;q<p;q++)B[j][q]+=ng[c]*(gm[c][j]-tm[j])*(gm[c][q]-tm[q])});
+  const L=chol(W),Li=minv(L),M=mm(mm(Li,B),T_(Li)),e=eigSym(M),nf=Math.min(p,k-1),ev=e.vals.slice(0,nf).map(v=>Math.max(v,0)),cc=ev.map(v=>Math.sqrt(v/(1+v)));
+  const wil=[];for(let i=0;i<nf;i++)wil.push(ev.slice(i).reduce((pr,v)=>pr/(1+v),1));const wTab=wil.map((L_,i)=>{const chi=-(N-1-(p+k)/2)*Math.log(L_),df=(p-i)*(k-1-i);return{L:L_,chi,df,p:pChi(chi,df)}});
+  const sdW=W.map((r,i)=>Math.sqrt(r[i]/(N-k))),coefRaw=[];for(let f=0;f<nf;f++){const v=mm(T_(Li),e.vecs[f].map(x=>[x])).map(r=>r[0]*Math.sqrt(N-k));coefRaw.push(v)}
+  coefRaw.forEach(v=>{const s=sum(v.map((q,j)=>q*(gm[0][j]-tm[j])));if(s<0)for(let j=0;j<p;j++)v[j]*=-1});
+  const std=coefRaw.map(v=>v.map((q,j)=>q*sdW[j])),pri=a.pri==="size"?ng.map(v=>v/N):ng.map(()=>1/k),Sp=W.map(r=>r.map(v=>v/(N-k))),Si=minv(Sp),cf=gm.map((m,c)=>({w:Si.map(r=>sum(r.map((v,j)=>v*m[j]))),c0:Math.log(pri[c])}));cf.forEach((o,c)=>{o.c0-=0.5*sum(o.w.map((v,j)=>v*gm[c][j]))});
+  const pred=X.map(x=>{let bi=0,bv=-Infinity;cf.forEach((o,c)=>{const s=o.c0+sum(o.w.map((v,j)=>v*x[j]));if(s>bv){bv=s;bi=c}});return bi}),cm=gl.map(()=>new Array(k).fill(0));pred.forEach((pc,i)=>cm[G[i]][pc]++);const acc=sum(cm.map((r,i)=>r[i]))/N;
+  const R={eig:ev,canon:cc,wilks:wTab,std,raw:coefRaw,cm,acc,priors:pri,fisher:cf,pred};
+  let h=`<p>N = ${N}، المجموعات: ${k}، المتغيرات المميِّزة: ${p}. الاحتمالات القبلية: ${a.pri==="size"?"حسب أحجام المجموعات":"متساوية"}.</p><b>القيم الذاتية</b>`+tbl(["الدالة","القيمة الذاتية","% التباين","% التراكمي","الارتباط القانوني"],ev.map((v,i)=>[i+1,fmt(v),fmt(v/sum(ev)*100,1),fmt(sum(ev.slice(0,i+1))/sum(ev)*100,1),fmt(cc[i])]))+`<b>Wilks' Lambda</b>`+tbl(["اختبار الدوال","Wilks' Lambda","χ²","df","p"],wTab.map((w,i)=>[`${i+1} إلى ${nf}`,fmt(w.L),fmt(w.chi),w.df,fp(w.p)]))+
+   `<b>معاملات الدالة القانونية المعيارية</b>`+tbl(["المتغير"].concat(std.map((_,i)=>"الدالة "+(i+1))),a.v.map((i,j)=>[nm(i)].concat(std.map(v=>fmt(v[j])))))+`<b>نتائج التصنيف (إعادة التعويض: دقة متفائلة)</b>`+tbl(["الفعلي \\ المتوقع"].concat(gl.map(l=>esc(lab(+a.g,l)))).concat(["% صحيح"]),cm.map((r,i)=>[esc(lab(+a.g,gl[i]))].concat(r).concat([fmt(r[i]/sum(r)*100,1)])))+`<p>نسبة الحالات المصنّفة صحيحا: <b>${fmt(acc*100,1)}%</b></p>`;
+  show("التحليل التمييزي",h,R)}
+specs.lda={t:"التحليل التمييزي (Discriminant)",f:[["g","متغير التصنيف",catO],["v","المتغيرات المميِّزة",numO,1],["pri","الاحتمالات القبلية",()=>'<option value="equal">متساوية (افتراضي SPSS)</option><option value="size">حسب أحجام المجموعات</option>']],run:runLDA};
+/* ============ التحجيم متعدد الأبعاد (MDS كلاسيكي) ============ */
+function runMDS(a){need(a.v.length>=2,"اختر متغيرين على الأقل");const idx=[],X0=[];rows.forEach((r,ri)=>{const v=a.v.map(i=>cv(r,i));if(v.every(x=>!isNaN(x))){idx.push(ri);X0.push(v)}});const n=X0.length;need(n>3&&n<=300,"عدد الحالات بين 4 و 300");
+  const mu=a.v.map((_,j)=>mean(X0.map(r=>r[j]))),sg=a.v.map((_,j)=>sd(X0.map(r=>r[j]))),X=a.std?X0.map(r=>r.map((v,j)=>(v-mu[j])/sg[j])):X0,D2=X.map(x=>X.map(y=>sum(x.map((v,j)=>(v-y[j])**2))));
+  const rm=D2.map(r=>mean(r)),gm=mean(rm),Bm=D2.map((r,i)=>r.map((v,j)=>-.5*(v-rm[i]-rm[j]+gm)));const e=eigSym(Bm),dim=Math.min(+a.dim||2,e.vals.filter(v=>v>1e-9).length),co=X.map((_,i)=>e.vecs.slice(0,dim).map((v,d)=>v[i]*Math.sqrt(e.vals[d])));
+  const pos=e.vals.filter(v=>v>1e-9),R={eig:e.vals.slice(0,dim),coords:co,share:e.vals.slice(0,dim).map(v=>v/sum(pos))};
+  let dd=0,tt=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const o=Math.sqrt(D2[i][j]),f=Math.sqrt(sum(co[i].map((v,q)=>(v-co[j][q])**2)));dd+=(o-f)**2;tt+=o*o}R.stress=Math.sqrt(dd/tt);
+  let h=`<p>N = ${n}، MDS الكلاسيكي (Torgerson، مسافات إقليدية${a.std?"، متغيرات معيّرة":""}). تنبيه: هذا ليس ALSCAL/PROXSCAL اللامتري في SPSS.</p>`+tbl(["البُعد","القيمة الذاتية","% من التباين"],R.eig.map((v,i)=>[i+1,fmt(v),fmt(R.share[i]*100,1)]))+`<p>Stress-1 (خام) = ${fmt(R.stress)}</p>`;
+  if(dim>=2){const xs=co.map(c=>c[0]),ys=co.map(c=>c[1]),xl=Math.min(...xs),xh=Math.max(...xs),yl=Math.min(...ys),yh=Math.max(...ys);let s=axisY(yl,yh);xs.forEach((v,i)=>s+=`<circle cx="${sx(v,xl,xh)}" cy="${sy(ys[i],yl,yh)}" r="3.5" fill="${pal[0]}" opacity=".75"/>`);h+=svg(s,"خريطة MDS","البعد 1","البعد 2")}
+  if(a.save){for(let d=0;d<dim;d++){const out=new Array(rows.length).fill(NaN);idx.forEach((ri,i)=>out[ri]=co[i][d]);addVar("MDS"+(d+1),out)}h+=`<p class="note">حُفظت إحداثيات الأبعاد كمتغيرات.</p>`}show("التحجيم متعدد الأبعاد",h,R)}
+specs.mds={t:"التحجيم متعدد الأبعاد (MDS كلاسيكي)",f:[["v","المتغيرات",numO,1],["dim","عدد الأبعاد",null,0,"2"],["std","تعيير المتغيرات (Z)",null,0,true,"chk"],["save","حفظ الإحداثيات",null,0,false,"chk"]],run:runMDS};
+/* ============ MANOVA ============ */
+function runMANOVA(a){need(a.y.length>=2,"اختر متغيرين تابعين على الأقل");const facs=a.fac||[];need(facs.length>=1&&facs.length<=2,"اختر عاملا أو عاملين");const ridx=rows.filter(r=>a.y.every(i=>!isNaN(cv(r,i)))&&facs.every(f=>!isMissCell(f,r[f])));const n=ridx.length,p=a.y.length;need(n>p*3,"عدد الحالات غير كاف");
+  const Y=ridx.map(r=>a.y.map(i=>cv(r,i))),lv={};facs.forEach(f=>lv[f]=levelsOf(f,ridx));const fcols={};facs.forEach(f=>{fcols[f]=[];for(let j=0;j<lv[f].length-1;j++)fcols[f].push(ridx.map(r=>{const v=String(r[f]);return v===lv[f][j]?1:(v===lv[f][lv[f].length-1]?-1:0)}))});
+  const terms=[];[...Array(facs.length)].forEach((_,i)=>combos(facs,i+1).forEach(c=>{let cs=[[]];c.forEach(f=>{const nx=[];cs.forEach(q=>fcols[f].forEach(col=>nx.push([...q,col])));cs=nx});terms.push({name:c.map(f=>cols[f].name).join(" * "),cols:cs.map(parts=>ridx.map((_,i)=>parts.reduce((pr,col)=>pr*col[i],1)))})}));
+  const mk=skip=>{const cs=[ridx.map(()=>1)];terms.forEach(t=>{if(t!==skip)t.cols.forEach(c=>cs.push(c))});return ridx.map((_,i)=>cs.map(c=>c[i]))};
+  const sscp=X=>{const Xt=T_(X),Bh=mm(minv(mm(Xt,X)),mm(Xt,Y)),Rr=Y.map((y,i)=>y.map((v,j)=>v-sum(X[i].map((x,q)=>x*Bh[q][j]))));return mm(T_(Rr),Rr)},Xf=mk(null),E=sscp(Xf),dfe=n-Xf[0].length,res=[];
+  terms.forEach(t=>{const Er=sscp(mk(t)),Hm=Er.map((r,i)=>r.map((v,j)=>v-E[i][j])),q=t.cols.length,L=chol(E),Li=minv(L),M=mm(mm(Li,Hm),T_(Li)),ev=eigSym(M).vals.map(v=>Math.max(v,0));
+    const wil=ev.reduce((pr,l)=>pr/(1+l),1),pil=sum(ev.map(l=>l/(1+l))),hl=sum(ev),roy=ev[0],s=Math.min(p,q),m=(Math.abs(p-q)-1)/2,nn=(dfe-p-1)/2,rows_=[];
+    {const r_=dfe-(p-q+1)/2,u=(p*q-2)/4,tt=(p*p+q*q-5)>0?Math.sqrt((p*p*q*q-4)/(p*p+q*q-5)):1,df1=p*q,df2=r_*tt-2*u,F=(1-Math.pow(wil,1/tt))/Math.pow(wil,1/tt)*df2/df1;rows_.push(["Wilks' Lambda",wil,F,df1,df2,pF(F,df1,df2)])}
+    {const df1=s*(2*m+s+1),df2=s*(2*nn+s+1),F=(2*nn+s+1)/(2*m+s+1)*pil/(s-pil);rows_.push(["Pillai's Trace",pil,F,df1,df2,pF(F,df1,df2)])}
+    {const df1=s*(2*m+s+1),df2=2*(s*nn+1),F=2*(s*nn+1)*hl/(s*s*(2*m+s+1));rows_.push(["Hotelling's Trace",hl,F,df1,df2,pF(F,df1,df2)])}
+    {const d=Math.max(p,q),df2=dfe-d+q,F=roy*df2/d;rows_.push(["Roy's Largest Root",roy,F,d,df2,pF(F,d,df2)])}res.push({name:t.name,tests:rows_})});
+  const uni=a.y.map((yi,j)=>{const y=Y.map(r=>r[j]);return{name:cols[yi].name,terms:terms.map(t=>{const sr=sseOf(mk(t),y),se=sseOf(Xf,y),ss=sr-se,df=t.cols.length,F=(ss/df)/(se/dfe);return[t.name,ss,df,F,pF(F,df,dfe)]})}});
+  const R={n,tests:res,univariate:uni,dfe};let h=`<p>المتغيرات التابعة: ${a.y.map(nm).join("، ")}؛ العوامل: ${facs.map(nm).join("، ")}؛ N = ${n}. مجاميع المربعات من النوع III.</p><b>الاختبارات متعددة المتغيرات</b>`;
+  res.forEach(r=>{h+=tbl(["التأثير: "+esc(r.name),"القيمة","F","df الفرضية","df الخطأ","p"],r.tests.map(t=>[t[0],fmt(t[1]),fmt(t[2]),fmt(t[3],2),fmt(t[4],2),fp(t[5])]))});
+  h+=`<b>اختبارات التأثيرات بين المجموعات (لكل متغير تابع)</b>`+tbl(["المتغير التابع","المصدر","مجموع المربعات","df","F","p"],uni.flatMap(u=>u.terms.map(t=>[esc(u.name),esc(t[0]),fmt(t[1]),t[2],fmt(t[3]),fp(t[4])])));show("MANOVA",h,R)}
+specs.manova={t:"MANOVA (تعدد المتغيرات التابعة)",f:[["y","المتغيرات التابعة (2 أو أكثر)",numO,1],["fac","العوامل الثابتة (1 أو 2)",catO,1]],run:runMANOVA};
+
+/* ============ نموذج مختلط: تقاطع عشوائي (REML) ============ */
+function mixedFit(X,y,gid){const N=y.length,p=X[0].length,gs=new Map();gid.forEach((g,i)=>{if(!gs.has(g))gs.set(g,[]);gs.get(g).push(i)});
+  const pre=[...gs.values()].map(ix=>{const Xs=ix.map(i=>X[i]),ys=ix.map(i=>y[i]),XtX=mm(T_(Xs),Xs),Xty=mm(T_(Xs),ys.map(v=>[v])).map(r=>r[0]),X1=Xs[0].map((_,j)=>sum(Xs.map(r=>r[j]))),sy=sum(ys),yy=sum(ys.map(v=>v*v));return{n:ix.length,XtX,Xty,X1,sy,yy}});
+  const at=lam=>{const A=Array.from({length:p},()=>new Array(p).fill(0)),bv=new Array(p).fill(0);let yv=0,ld=0;pre.forEach(g=>{const c=lam/(1+g.n*lam);for(let i=0;i<p;i++){for(let j=0;j<p;j++)A[i][j]+=g.XtX[i][j]-c*g.X1[i]*g.X1[j];bv[i]+=g.Xty[i]-c*g.X1[i]*g.sy}yv+=g.yy-c*g.sy*g.sy;ld+=Math.log(1+g.n*lam)});
+    const Ai=minv(A),beta=Ai.map(r=>sum(r.map((v,j)=>v*bv[j]))),rss=yv-sum(beta.map((b,i)=>b*bv[i])),s2=rss/(N-p),f=(N-p)*Math.log(s2)+ld+Math.log(mdet(A));return{f,beta,Ai,s2,lam}};
+  let lo=-18,hi=10;const gr=(Math.sqrt(5)-1)/2;let c=hi-gr*(hi-lo),d=lo+gr*(hi-lo),fc=at(Math.exp(c)).f,fd=at(Math.exp(d)).f;
+  for(let i=0;i<200&&hi-lo>1e-10;i++){if(fc<fd){hi=d;d=c;fd=fc;c=hi-gr*(hi-lo);fc=at(Math.exp(c)).f}else{lo=c;c=d;fc=fd;d=lo+gr*(hi-lo);fd=at(Math.exp(d)).f}}
+  let best=at(Math.exp((lo+hi)/2));const b0=at(1e-14);if(b0.f<=best.f)best=b0;return{...best,ngroups:gs.size,N,p}}
+function runMixed(a){need(a.y!=null&&a.s!=null,"اختر المتغير التابع ومتغير المجموعة (الوحدات المتكررة)");const covs=a.cov||[],facs=a.fac||[];need(covs.length+facs.length>0,"اختر عاملا ثابتا أو متغيرا مصاحبا واحدا على الأقل");
+  const ridx=rows.filter(r=>!isNaN(cv(r,+a.y))&&!isMissCell(+a.s,r[+a.s])&&covs.every(c=>!isNaN(cv(r,c)))&&facs.every(f=>!isMissCell(f,r[f])));const D=designFrom(ridx,covs,facs),X=D.X.map(r=>[1,...r]),y=ridx.map(r=>num(r[+a.y])),gid=ridx.map(r=>String(r[+a.s]));
+  const F=mixedFit(X,y,gid),names=["(الثابت)"].concat(D.names),se=F.beta.map((_,i)=>Math.sqrt(F.s2*F.Ai[i][i])),su=F.lam*F.s2,icc=su/(su+F.s2);
+  const R={beta:F.beta,se,varU:su,varE:F.s2,icc,ngroups:F.ngroups,N:F.N,z:F.beta.map((b,i)=>b/se[i]),p:F.beta.map((b,i)=>pNormTwo(b/se[i]))};
+  show("النموذج الخطي المختلط (تقاطع عشوائي)",`<p>التابع: <b>${nm(+a.y)}</b>، المجموعة (تأثير عشوائي للتقاطع): <b>${nm(+a.s)}</b> (${F.ngroups} مجموعة)، N = ${F.N}. التقدير بطريقة REML.</p>`+tbl(["المصدر","التقدير","خطأ معياري","z","p"],names.map((n,i)=>[esc(n),fmt(F.beta[i]),fmt(se[i]),fmt(R.z[i]),fp(R.p[i])]))+`<b>مكونات التباين</b>`+tbl(["المكوّن","التقدير"],[["تباين التقاطع العشوائي (المجموعة)",fmt(su)],["تباين البواقي",fmt(F.s2)],["معامل الارتباط داخل المجموعة ICC",fmt(icc)]])+`<p class="note">الاختبارات من نوع Wald بتوزيع z (SPSS يستعمل t بدرجات حرية Satterthwaite، فالقيم قريبة للعينات الكبيرة). النموذج يغطي تقاطعا عشوائيا واحدا فقط (لا ميول عشوائية ولا هياكل ارتباط أخرى).</p>`,R)}
+specs.mixed={t:"النموذج الخطي المختلط (تقاطع عشوائي)",f:[["y","المتغير التابع",numO],["s","متغير المجموعة / المفحوص",catO],["cov","متغيرات كمية ثابتة",numO,1],["fac","عوامل ثابتة",catO,1]],run:runMixed};
+/* ============ السلاسل الزمنية ============ */
+function acfOf(x,L){const n=x.length,m=mean(x),c0=sum(x.map(v=>(v-m)**2))/n;return Array.from({length:L+1},(_,k)=>{let s=0;for(let i=k;i<n;i++)s+=(x[i]-m)*(x[i-k]-m);return s/n/c0})}
+function pacfOf(ac,L){const out=[1];let phi=[ac[1]];out.push(ac[1]);for(let k=2;k<=L;k++){const num_=ac[k]-sum(phi.map((v,j)=>v*ac[k-1-j])),den=1-sum(phi.map((v,j)=>v*ac[j+1])),pk=num_/den;const np=phi.map((v,j)=>v-pk*phi[k-2-j]);np.push(pk);phi=np;out.push(pk)}return out}
+function runTS(a){need(a.y!=null,"اختر السلسلة");let x=rows.map(r=>cv(r,+a.y)).filter(v=>!isNaN(v));const dd=+a.d||0;for(let i=0;i<dd;i++)x=x.slice(1).map((v,j)=>v-x[j]);const n=x.length;need(n>12,"السلسلة قصيرة (أقل من 13 قيمة)");const L=Math.min(+a.lags||12,Math.floor(n/2)-1),ac=acfOf(x,L),pa=pacfOf(ac,L);
+  const lb=[];let q=0;for(let k=1;k<=L;k++){q+=ac[k]*ac[k]/(n-k);const Q=n*(n+2)*q;lb.push({k,Q,p:pChi(Q,k)})}
+  let h=`<p>N = ${n}${dd?` بعد التفاضل ${dd} مرة`:""}.</p><b>دالة الارتباط الذاتي (ACF) والجزئي (PACF)</b>`+tbl(["التأخر","ACF","PACF","Ljung-Box Q","p"],lb.map(o=>[o.k,fmt(ac[o.k]),fmt(pa[o.k]),fmt(o.Q),fp(o.p)]))+`<p class="note">حدا الثقة التقريبيان 95% للارتباط: ±${fmt(1.96/Math.sqrt(n))}.</p>`;
+  const bars=(v,t)=>{let s=axisY(-1,1),w=(W-PL-PR)/L;v.slice(1).forEach((r,i)=>{const xx=PL+(i+.15)*w,y0=sy(0,-1,1),y1=sy(r,-1,1);s+=`<rect x="${xx}" y="${Math.min(y0,y1)}" width="${w*.7}" height="${Math.abs(y1-y0)}" fill="${pal[0]}"/>`});const c=1.96/Math.sqrt(n);s+=[c,-c].map(z=>`<line x1="${PL}" x2="${W-PR}" y1="${sy(z,-1,1)}" y2="${sy(z,-1,1)}" stroke="${pal[1]}" stroke-dasharray="4"/>`).join("");return svg(s,t,"التأخر","")};h+=bars(ac,"ACF")+bars(pa,"PACF");
+  const R={acf:ac,pacf:pa,lb};const p=+a.ar||0;
+  if(p>0){need(n>p*3,"السلسلة قصيرة لهذه الرتبة");const Y=x.slice(p),X=Y.map((_,i)=>[1,...Array.from({length:p},(_,j)=>x[p+i-1-j])]),f=ols(X,Y),dfe=Y.length-p-1,s2=f.sse/dfe,se=f.b.map((_,i)=>Math.sqrt(s2*f.Xi[i][i]));R.ar={b:f.b,se,sigma2:s2};
+    const nf=+a.h||0,fc=[];const hist=x.slice();for(let i=0;i<nf;i++){const v=f.b[0]+sum(Array.from({length:p},(_,j)=>f.b[j+1]*hist[hist.length-1-j]));hist.push(v);fc.push(v)}R.forecast=fc;
+    h+=`<b>نموذج AR(${p}) (مربعات صغرى شرطية)</b>`+tbl(["المعامل","التقدير","خطأ معياري","t","p"],f.b.map((b,i)=>[i?"φ"+i:"الثابت",fmt(b),fmt(se[i]),fmt(b/se[i]),fp(pT(b/se[i],dfe))]))+`<p>تباين البواقي = ${fmt(s2)}</p>`+(nf?`<b>التنبؤ</b>`+tbl(["الخطوة","القيمة"],fc.map((v,i)=>[i+1,fmt(v)]))+(dd?`<p class="note">التنبؤ للسلسلة بعد التفاضل.</p>`:""):"")}
+  show("السلاسل الزمنية",h,R)}
+specs.ts={t:"السلاسل الزمنية: ACF/PACF وAR وتنبؤ",f:[["y","السلسلة (مرتبة زمنيا)",numO],["d","عدد مرات التفاضل (0 أو 1 أو 2)",null,0,"0"],["lags","عدد التأخرات",null,0,"12"],["ar","رتبة AR (0 = بدون نموذج)",null,0,"0"],["h","عدد خطوات التنبؤ",null,0,"0"]],run:runTS};
+/* ============ لغة الأوامر (Syntax) ============ */
+function colByName(n){n=n.trim().replace(/^["'`\[]|["'`\]]$/g,"");let i=cols.findIndex(c=>c.name===n);if(i<0)i=cols.findIndex(c=>c.name.toLowerCase()===n.toLowerCase());if(i<0)throw new Error("متغير غير موجود: "+n);return i}
+const colsByList=t=>t.trim().split(/[\s,]+/).filter(Boolean).map(colByName);
+function runSyntaxText(src){const cmds=src.replace(/\r/g,"").split(/\.(?:\s*\n|\s+(?=[A-Za-z*])|\s*$)/).map(s=>s.replace(/\n\s*/g," ").trim()).filter(s=>s&&!/^\*/.test(s));const log=[];
+  for(const c of cmds){const U=c.toUpperCase();try{let m;
+    if(m=c.match(/^COMPUTE\s+(.+?)\s*=\s*(.+)$/is)){specs.compute.run({tn:m[1].trim(),ex:m[2],cond:""})}
+    else if(m=c.match(/^SORT\s+CASES\s+BY\s+(.+?)(?:\s*\(\s*([AD])\w*\s*\))?$/is)){specs.sort.run({y:colByName(m[1]),o:(m[2]||"A").toUpperCase()==="D"?"d":"a"})}
+    else if(m=c.match(/^SELECT\s+IF\s*(.+)$/is)){specs.select.run({ex:m[1].replace(/^\((.*)\)$/s,"$1"),del:true})}
+    else if(m=c.match(/^FILTER\s+BY\s+(.+)$/is)){const i=colByName(m[1]);specs.select.run({ex:"`"+cols[i].name+"`<>0 & !MISSING(`"+cols[i].name+"`)",del:false})}
+    else if(/^(FILTER\s+OFF|USE\s+ALL)$/i.test(c)){specs.select.run({ex:"",del:false})}
+    else if(m=c.match(/^SPLIT\s+FILE\s+(?:LAYERED\s+|SEPARATE\s+)?BY\s+(.+)$/is)){specs.split.run({g:colByName(m[1])})}
+    else if(/^SPLIT\s+FILE\s+OFF$/i.test(c)){specs.split.run({g:null})}
+    else if(m=c.match(/^WEIGHT\s+BY\s+(.+)$/is)){specs.weight.run({w:colByName(m[1])})}
+    else if(/^WEIGHT\s+OFF$/i.test(c)){specs.weight.run({w:null})}
+    else if(m=c.match(/^(DESCRIPTIVES|FREQUENCIES|CORRELATIONS|RELIABILITY)\s+(?:\/?VARIABLES\s*=\s*)?(.+?)(?:\s*\/.*)?$/is)){const k=m[1].toUpperCase(),v=colsByList(m[2]);runWrapped(specs[k==="DESCRIPTIVES"?"desc":k==="FREQUENCIES"?"freq":k==="CORRELATIONS"?"corr":"alpha"],k==="CORRELATIONS"?{v,m:"p"}:{v})}
+    else if(m=c.match(/^ONEWAY\s+(\S+)\s+BY\s+(\S+)(?:\s*\/.*(TUKEY|SCHEFFE|LSD|BONFERRONI).*)?$/is)){runWrapped(specs.anova,{y:colByName(m[1]),g:colByName(m[2]),ph:m[3]?({TUKEY:"tukey",SCHEFFE:"scheffe",LSD:"lsd",BONFERRONI:"bonf"})[m[3].toUpperCase()]:"none"})}
+    else if(m=c.match(/^CROSSTABS\s+(?:\/?TABLES\s*=\s*)?(\S+)\s+BY\s+(\S+)/is)){runWrapped(specs.cross,{a:colByName(m[1]),b:colByName(m[2])})}
+    else if(m=c.match(/^T-TEST\s+GROUPS\s*=\s*(\S+?)(?:\(.*?\))?\s*\/\s*VARIABLES\s*=\s*(.+)$/is)){const ys=colsByList(m[2]);ys.forEach(y=>runWrapped(specs.ttest,{type:"ind",y,g:colByName(m[1])}))}
+    else if(m=c.match(/^REGRESSION\s+.*?\/DEPENDENT\s*=\s*(\S+)\s*\/METHOD\s*=\s*ENTER\s+(.+)$/is)){runWrapped(specs.reg,{y:colByName(m[1]),x:colsByList(m[2]),save:false,plots:false})}
+    else if(m=c.match(/^LOGISTIC\s+REGRESSION\s+(?:VARIABLES\s*=\s*)?(\S+)\s+WITH\s+(.+)$/is)){runWrapped(specs.logit,{y:colByName(m[1]),cov:colsByList(m[2]),fac:[]})}
+    else if(/^EXECUTE$/i.test(c)||/^(SET|TITLE|SUBTITLE)\b/i.test(c)){}
+    else throw new Error("أمر غير مدعوم: "+c.split(/\s+/).slice(0,3).join(" "));log.push("✓ "+c.slice(0,70))}catch(e){log.push("✗ "+c.slice(0,50)+" ← "+e.message);break}}return log}
+function syntaxDlg(){$("box").style.width="min(720px,96vw)";$("box").innerHTML=`<h3>نافذة الأوامر (Syntax)</h3><p class="note">أوامر على طريقة SPSS، كل أمر ينتهي بنقطة. المدعوم: COMPUTE، SORT CASES BY، SELECT IF، FILTER BY / OFF، SPLIT FILE BY / OFF، WEIGHT BY / OFF، DESCRIPTIVES، FREQUENCIES، CORRELATIONS، RELIABILITY، ONEWAY y BY g /POSTHOC=TUKEY، CROSSTABS a BY b، T-TEST GROUPS=g /VARIABLES=y، REGRESSION /DEPENDENT=y /METHOD=ENTER x1 x2، LOGISTIC REGRESSION y WITH x1 x2، EXECUTE.</p><textarea id="syn" dir="ltr" style="width:100%;height:220px;font-family:Consolas,monospace;padding:6px;border:1px solid var(--bd);border-radius:6px">${esc(window._syn||"DESCRIPTIVES VARIABLES=")}</textarea><div class="row"><button class="pri" onclick="window._syn=$('syn').value;closeD();const l=runSyntaxText(window._syn);show('نتيجة الأوامر','<pre dir=ltr style=margin:0>'+l.map(esc).join('\\n')+'</pre>')">تشغيل</button><button onclick="closeD()">إغلاق</button></div>`;$("dlg").classList.add("on")}
+/* ============ تحرير الرسم ============ */
+function chartEditDlg(svgEl){window._svgEdit=svgEl;const ts=[...svgEl.querySelectorAll("text")].filter(t=>!t.getAttribute("transform")&&(+t.getAttribute("y")<20||+t.getAttribute("y")>svgEl.viewBox.baseVal.height-10)),yl=[...svgEl.querySelectorAll("text[transform]")][0];
+  window._svgParts={title:ts.find(t=>+t.getAttribute("y")<20),xl:ts.find(t=>+t.getAttribute("y")>svgEl.viewBox.baseVal.height-10),yl};const P=window._svgParts;$("box").style.width="";$("box").innerHTML=`<h3>تحرير الرسم</h3><label>العنوان</label><input type="text" id="ce_t" value="${esc(P.title?P.title.textContent:"")}"><label>عنوان المحور السيني</label><input type="text" id="ce_x" value="${esc(P.xl?P.xl.textContent:"")}"><label>عنوان المحور الصادي</label><input type="text" id="ce_y" value="${esc(P.yl?P.yl.textContent:"")}"><label>لون السلسلة الأولى</label><input type="text" id="ce_c" value="" placeholder="مثال: #d62728 أو red"><label>لون الخلفية</label><input type="text" id="ce_b" value="#ffffff"><div class="row"><button class="pri" onclick="chartEditApply()">تطبيق</button><button onclick="chartSave('svg')">حفظ SVG</button><button onclick="chartSave('png')">حفظ PNG</button><button onclick="closeD()">إغلاق</button></div>`;$("dlg").classList.add("on")}
+function chartEditApply(){const P=window._svgParts,s=window._svgEdit;if(P.title)P.title.textContent=$("ce_t").value;if(P.xl)P.xl.textContent=$("ce_x").value;if(P.yl)P.yl.textContent=$("ce_y").value;const c=$("ce_c").value.trim();if(c){const first=s.querySelector("[fill^='#']:not([fill='#fff']):not([fill='#ffffff']),[stroke^='#']:not([stroke='#333']):not([stroke='#999'])");const col0=first&&(first.getAttribute("fill")&&first.getAttribute("fill")!=="none"?first.getAttribute("fill"):first.getAttribute("stroke"));if(col0)s.querySelectorAll("*").forEach(e=>{if(e.getAttribute("fill")===col0)e.setAttribute("fill",c);if(e.getAttribute("stroke")===col0)e.setAttribute("stroke",c)})}s.style.background=$("ce_b").value||"#fff";closeD()}
+function chartSave(kind){const s=window._svgEdit,xml=new XMLSerializer().serializeToString(s).replace("<svg ",'<svg xmlns="http://www.w3.org/2000/svg" ');if(kind==="svg")return download(new TextEncoder().encode(xml),"chart.svg","image/svg+xml");const img=new Image(),vb=s.viewBox.baseVal,sc=2;img.onload=()=>{const cv_=document.createElement("canvas");cv_.width=vb.width*sc;cv_.height=vb.height*sc;const g=cv_.getContext("2d");g.fillStyle=s.style.background||"#fff";g.fillRect(0,0,cv_.width,cv_.height);g.drawImage(img,0,0,cv_.width,cv_.height);cv_.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="chart.png";a.click()})};img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml)}
+document.addEventListener("dblclick",e=>{const s=e.target.closest&&e.target.closest("#out svg");if(s)chartEditDlg(s)});
+
+/* ============ شريط القوائم، عرض المتغيرات، عارض النتائج ============ */
+const MENUS=[
+ ["ملف",[["📂 فتح ملف (SPSS ‎.sav / Excel / CSV)","openFile()"],["🧪 بيانات تجريبية","sample()"],["💾 حفظ كـ SPSS (.sav)","saveSav()"],["💾 حفظ CSV","saveCSV()"],"-",["🖨 طباعة النتائج","window.print()"],["⬇ تصدير النتائج HTML","exportOut('html')"],["⬇ تصدير النتائج Word (.doc)","exportOut('doc')"]]],
+ ["تحرير",[["+ أسطر","addRows(10)"],["+ متغير","addCol()"],["حذف متغيرات…","dlg('delvars')"],["🗑 مسح كل البيانات","clearAll()"],["مسح النتائج","clearOut();updOutline()"]]],
+ ["بيانات",[["ترتيب الحالات…","dlg('sort')"],["اختيار حالات (تصفية)…","dlg('select')"],["تقسيم الملف…","dlg('split')"],["ترجيح الحالات…","dlg('weight')"],"-",["🏷 خصائص المتغيرات…","setTab('v')"],["عرض التسميات/القيم","toggleLabels()"]]],
+ ["تحويل",[["حساب متغير (Compute)…","dlg('compute')"],["إعادة ترميز (Recode)…","dlg('recode')"],["ترتيب الرتب (Rank)…","dlg('rank')"],"-",["تجميع (Aggregate)…","dlg('aggregate')"],["متغيرات إلى حالات…","dlg('varstocases')"],["حالات إلى متغيرات…","dlg('casestovars')"],["دمج ملف آخر (Merge)…","mergeFile()"],"-",["نافذة الأوامر (Syntax)…","syntaxDlg()"]]],
+ ["تحليل",[["‹ الإحصاءات الوصفية ›"],["الإحصاء الوصفي","dlg('desc')"],["التكرارات","dlg('freq')"],["استكشاف + اختبارات الطبيعية","dlg('explore')"],["الجداول التقاطعية","dlg('cross')"],
+  ["‹ مقارنة المتوسطات ›"],["اختبار T","dlg('ttest')"],["ANOVA أحادي + اختبارات بعدية","dlg('anova')"],["GLM أحادي المتغير (عاملي / ANCOVA)","dlg('glm')"],["ANOVA للقياسات المتكررة","dlg('rm')"],
+  ["‹ اختبارات لا معلمية ›"],["مان-ويتني","dlg('mw')"],["كروسكال-واليس","dlg('kw')"],["ويلكوكسون","dlg('wilcoxon')"],["الإشارة","dlg('sign')"],["فريدمان","dlg('friedman')"],["ماكنمار","dlg('mcnemar')"],["ذو الحدين","dlg('binom')"],["كاي تربيع (استقلال)","dlg('chi')"],["كاي تربيع (جودة توفيق)","dlg('gof')"],["كولموجروف-سميرنوف لعينتين","dlg('ks2')"],
+  ["‹ الارتباط والانحدار ›"],["الارتباط (بيرسون/سبيرمان)","dlg('corr')"],["الارتباط الجزئي","dlg('partial')"],["الانحدار الخطي","dlg('reg')"],["الانحدار اللوجستي الثنائي","dlg('logit')"],["منحنى ROC","dlg('roc')"],
+  ["‹ نماذج متقدمة ›"],["الانحدار اللوجستي متعدد الفئات","dlg('mnl')"],["الانحدار اللوجستي الترتيبي","dlg('ord')"],["MANOVA","dlg('manova')"],["النموذج الخطي المختلط","dlg('mixed')"],["‹ البقاء ›"],["Kaplan-Meier","dlg('km')"],["انحدار كوكس","dlg('cox')"],["‹ السلاسل الزمنية ›"],["ACF / PACF / AR / تنبؤ","dlg('ts')"],["‹ تصنيف وتقليص ›"],["التحليل التمييزي","dlg('lda')"],["MDS","dlg('mds')"],["المكونات الرئيسية / العوامل","dlg('factor')"],["K-Means","dlg('kmeans')"],["عناقيد هرمية","dlg('hclust')"],["‹ مقياس ›"],["الثبات (ألفا كرونباخ)","dlg('alpha')"]]],
+ ["رسوم",[["رسم بياني (مدرج، صندوقي، انتشار، أعمدة)…","dlg('chart')"],["تحرير رسم: انقر مرتين على أي رسم في النتائج"]]],
+ ["مساعدة",[["نافذة الأوامر (Syntax)…","syntaxDlg()"],["ما الذي يغطيه البرنامج؟","aboutCov()"]]]];
+(function(){const bar=document.querySelector(".bar");bar.className="menubar";bar.innerHTML=MENUS.map((m,i)=>`<div class="mn"><button onclick="toggleMenu(event,${i})">${m[0]}</button><div class="dd" id="dd${i}">${m[1].map(it=>it==="-"?'<hr>':it.length===1?`<div class="hd">${it[0]}</div>`:`<a onclick="closeMenus();${it[1].replace(/"/g,"&quot;")}">${it[0]}</a>`).join("")}</div></div>`).join("")+
+ `<span class="flt" id="flt"></span><input type="file" id="fi" accept=".csv,.txt,.tsv,.xlsx,.sav,.zsav" style="display:none">`;
+ $("fi").onchange=e=>{const f=e.target.files[0];if(f)handleFile(f);e.target.value=""};
+ const st=document.createElement("style");st.textContent=`.menubar{background:#fff;border-bottom:1px solid var(--bd);padding:4px 10px;display:flex;gap:2px;align-items:center}.menubar .mn{position:relative}.menubar button{border:none;background:none;padding:6px 14px;font-weight:600}.menubar button:hover,.menubar .mn.on>button{background:var(--pri2)}
+ .dd{display:none;position:absolute;top:100%;right:0;background:#fff;border:1px solid var(--bd);border-radius:6px;box-shadow:0 6px 20px #0003;min-width:270px;max-height:78vh;overflow:auto;z-index:20;padding:4px 0}.mn.on .dd{display:block}.dd a{display:block;padding:6px 16px;cursor:pointer}.dd a:hover{background:var(--pri2)}.dd hr{border:0;border-top:1px solid var(--bd);margin:4px 0}.dd .hd{padding:6px 16px 2px;color:var(--mut);font-size:12px;font-weight:700}
+ .flt{margin-inline-start:auto;color:#b3261e;font-size:12.5px;font-weight:600}.tabs{display:flex;gap:4px}.tabs button{padding:3px 12px;font-size:13px}.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+ #outwrap{display:flex;flex:1;min-height:0}#outline{width:170px;border-inline-end:1px solid var(--bd);overflow:auto;padding:6px;font-size:12.5px;background:#fafbfd}#outline a{display:block;padding:3px 6px;cursor:pointer;border-radius:4px}#outline a:hover{background:var(--pri2)}.blk{position:relative}.blk .x{position:absolute;left:0;top:0;border:none;background:none;color:var(--mut);cursor:pointer;font-size:16px;padding:0 6px}.blk .x:hover{color:#b3261e}#vview{padding:8px;overflow:auto;flex:1;display:none}@media print{#outline{display:none}}`;document.head.appendChild(st)})();
+document.addEventListener("click",e=>{if(!e.target.closest(".mn"))closeMenus()});
+function toggleMenu(e,i){e.stopPropagation();const el=e.target.closest(".mn"),was=el.classList.contains("on");closeMenus();if(!was)el.classList.add("on")}
+function closeMenus(){document.querySelectorAll(".mn.on").forEach(x=>x.classList.remove("on"))}
+document.querySelector("header small").textContent="برنامج التحليل الإحصائي المجاني - نسخة تجريبية 0.5";
+/* تبويبات عرض البيانات / عرض المتغيرات */
+(function(){const sec=document.querySelector("main section"),h2=sec.querySelector("h2"),sc=sec.querySelector(".scroll");h2.innerHTML=`<span class="tabs"><button id="tabd" class="on" onclick="setTab('d')">عرض البيانات</button><button id="tabv" onclick="setTab('v')">عرض المتغيرات</button></span><span class="note" id="info"></span>`;
+ sc.id="dview";const v=document.createElement("div");v.id="vview";sec.appendChild(v)})();
+function setTab(t){$("tabd").classList.toggle("on",t==="d");$("tabv").classList.toggle("on",t==="v");$("dview").style.display=t==="d"?"":"none";$("vview").style.display=t==="v"?"block":"none";
+  if(t==="v"){varsDlg();$("vview").innerHTML=$("box").innerHTML;$("box").innerHTML="";closeD();$("vview").querySelectorAll("button").forEach(b=>{if(b.textContent.trim()==="إغلاق")b.remove()})}}
+const _applyVars=applyVars;applyVars=function(){_applyVars();setTab("d")};
+/* عارض النتائج: مخطط الهيكل + حذف + تصدير */
+(function(){const sec=document.querySelectorAll("main section")[1],h2=sec.querySelector("h2"),sc=sec.querySelector("#out");h2.innerHTML=`<span>عارض النتائج</span><span><button onclick="exportOut('html')">HTML</button> <button onclick="exportOut('doc')">Word</button></span>`;
+ const w=document.createElement("div");w.id="outwrap";const ol=document.createElement("div");ol.id="outline";const so=document.createElement("div");so.className="scroll";so.id="outscroll";sec.insertBefore(w,sc);so.appendChild(sc);w.appendChild(so);w.appendChild(ol)})();
+function updOutline(){$("outline").innerHTML=[...document.querySelectorAll("#out .blk")].map((b,i)=>`<a onclick="document.querySelectorAll('#out .blk')[${i}].scrollIntoView({behavior:'smooth'})">${b.querySelector("h3").textContent.slice(0,40)}</a>`).join("")||'<span class="note">لا نتائج</span>'}
+const _show=show;show=function(t,h,d){_show(t,h,d);const b=document.querySelector("#out .blk");if(b&&!b.querySelector(".x")){const x=document.createElement("button");x.className="x";x.textContent="×";x.title="حذف هذا الناتج";x.onclick=()=>{b.remove();updOutline()};b.appendChild(x)}updOutline()};
+function exportOut(kind){const o=$("out");if(o.querySelector(".empty"))return alert("لا توجد نتائج");const c=o.cloneNode(true);c.querySelectorAll(".x").forEach(x=>x.remove());
+  const css="body{font-family:Arial,Tahoma;direction:rtl;padding:20px}table{border-collapse:collapse;margin:6px 0 12px}th,td{border:1px solid #999;padding:4px 10px;text-align:center}th{background:#eef1f7}h3{color:#1f5fbf}.note{color:#666;font-size:12px}.blk{margin-bottom:20px;border-bottom:1px dashed #bbb}";
+  const html=`<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>نتائج إحصائي</title><style>${css}</style></head><body><h2>نتائج إحصائي</h2>${c.innerHTML}</body></html>`;
+  download(new TextEncoder().encode(html),"ihsai-output."+(kind==="doc"?"doc":"html"),kind==="doc"?"application/msword":"text/html")}
+function aboutCov(){show("ما الذي يغطيه البرنامج؟ (مقارنة صريحة مع SPSS)",`<p><b>موجود ومُتحقَّق منه برمجيا</b> (مقارنة أرقام مع scipy/statsmodels/pingouin/sklearn/factor_analyzer): الوصفي، التكرارات، Explore (+Shapiro-Wilk، Lilliefors، Q-Q)، Crosstabs (كاي، G، Fisher، Cramér V، كابا)، اختبارات T، ANOVA (+Tukey، Scheffé، LSD، Bonferroni، Šidák، Games-Howell، Welch)، GLM عاملي/ANCOVA نوع III، قياسات متكررة (Mauchly، Greenhouse-Geisser)، ارتباط بيرسون/سبيرمان/جزئي، انحدار خطي (VIF، Durbin-Watson)، لوجستي ثنائي، ROC، مكونات رئيسية/عوامل (+KMO/Bartlett/Varimax)، K-Means، عناقيد هرمية، ألفا كرونباخ، لا معلمي (مان-ويتني، كروسكال، ويلكوكسون، الإشارة، فريدمان، ماكنمار، ذو الحدين، KS، جودة التوفيق). قائمة البيانات: ترتيب، اختيار، تقسيم، ترجيح (تكراري)، حساب، إعادة ترميز، رتب، حذف.</p><p><b>أُضيف في 0.4</b> (مُتحقَّق منه عدديا): لوجستي متعدد الفئات وترتيبي، MANOVA (Wilks/Pillai/Hotelling/Roy)، نموذج مختلط بتقاطع عشوائي (REML)، Kaplan-Meier + Log Rank، انحدار كوكس (Breslow)، التحليل التمييزي، MDS الكلاسيكي، ACF/PACF/Ljung-Box/AR، Aggregate، Restructure (واسع/طويل)، Merge، نافذة أوامر Syntax (مجموعة جزئية)، تحرير الرسوم (نقر مزدوج) وحفظها SVG/PNG.</p><p><b>حدود صريحة وغير موجود</b>: الميول العشوائية وهياكل ارتباط في النماذج المختلطة، MANOVA مع متغيرات مصاحبة أو قياسات متكررة بين/داخل، ARIMA الكامل وتحليل الموسمية، Cox بمتغيرات تتغير مع الزمن، التحجيم اللامتري (ALSCAL/PROXSCAL)، التحليل العاملي التوكيدي وSEM، الإحلال المتعدد، لغة Syntax كاملة (المدعوم أوامر أساسية فقط)، محرر رسوم كامل، ملفات ‎.spv.</p>`)}
+/* ============ إضافات: تفسير عربي تلقائي، فحص الافتراضات، جداول APA ============ */
+let AUTOINT=true;
+const sigW=p=>p<.001?"دالة إحصائيا بقوة (p < 0.001)":p<.05?`دالة إحصائيا (p = ${fmt(p,3)})`:`غير دالة إحصائيا (p = ${fmt(p,3)})`;
+const sigM=p=>sigW(p).replace("دالة","دال");const effW=(v,lo,mid,hi)=>v<lo?"ضعيف جدا":v<mid?"ضعيف":v<hi?"متوسط":"كبير";
+function autoInterp(t,d){if(!AUTOINT||!d||typeof d!=="object")return"";const L=[];try{
+  if(t.startsWith("الانحدار الخطي")&&d.r2!=null){L.push(`النموذج ${sigM(d.pF)}؛ يفسّر نحو ${fmt(d.r2*100,1)}% من تباين المتغير التابع (R² المعدّل = ${fmt(d.ar2)}).`);const sg=d.names.map((n,i)=>i&&d.p[i]<.05?n:null).filter(Boolean);L.push(sg.length?`المتغيرات ذات التأثير الدال: ${sg.join("، ")}.`:"لا يوجد متغير مستقل ذو تأثير دال.");if(d.vif.some(v=>v>5))L.push("تنبيه: VIF أكبر من 5 لبعض المتغيرات، أي ارتباط خطي متعدد قد يضعف ثبات المعاملات.");if(d.dw<1.5||d.dw>2.5)L.push(`تنبيه: Durbin-Watson = ${fmt(d.dw)} (بعيد عن 2) أي احتمال ارتباط ذاتي في البواقي.`)}
+  else if(t.startsWith("الانحدار اللوجستي الثنائي")&&d.nag!=null){L.push(`النموذج ${sigM(d.pChi)}؛ Nagelkerke R² = ${fmt(d.nag)} ودقة التصنيف ${fmt(d.acc*100,1)}%.`);const sg=d.coef.filter((c,i)=>i&&c.p<.05);L.push(sg.length?"المتغيرات الدالة: "+sg.map(c=>`${c.name} (Exp(B) = ${fmt(c.or)}: ${c.or>1?"يزيد أرجحية الحدث بنسبة "+fmt((c.or-1)*100,1)+"%":"يخفض أرجحية الحدث بنسبة "+fmt((1-c.or)*100,1)+"%"} لكل زيادة وحدة)`).join("؛ ")+".":"لا متغير دال في المعادلة.");if(d.hlp<.05)L.push("تنبيه: اختبار هوسمر-ليميشو دال، أي أن ملاءمة النموذج للبيانات قد تكون ضعيفة.")}
+  else if((t.startsWith("الانحدار اللوجستي متعدد")||t.startsWith("الانحدار اللوجستي الترتيبي"))&&d.pChi!=null){L.push(`النموذج ${sigM(d.pChi)}؛ Nagelkerke R² = ${fmt(d.nag)}.`)}
+  else if(t.startsWith("النموذج الخطي العام")&&d.terms){d.terms.forEach(x=>L.push(`${x.name}: ${sigW(x.p)}، حجم الأثر η² الجزئي = ${fmt(x.eta)} (${effW(x.eta,.01,.06,.14)}).`))}
+  else if(t.startsWith("ANOVA للقياسات")&&d.p!=null){const useGG=d.mauchly&&d.mauchly.p<.05;L.push(useGG?`اختبار موخلي دال (كروية مرفوضة) لذلك يُعتمد تصحيح Greenhouse-Geisser: أثر العامل ${sigM(d.pGG)}.`:`الكروية مقبولة: أثر العامل ${sigM(d.p)}.`)}
+  else if(t.startsWith("MANOVA")&&d.tests){d.tests.forEach(x=>L.push(`${x.name}: Wilks' Lambda = ${fmt(x.tests[0][1])} ${sigW(x.tests[0][5])}.`))}
+  else if(t.startsWith("النموذج الخطي المختلط")&&d.icc!=null)L.push(`معامل الارتباط داخل المجموعة ICC = ${fmt(d.icc)}: ${fmt(d.icc*100,1)}% من التباين الكلي يعود للفروق بين المجموعات، ${d.icc>.1?"وهذا يبرر استعمال نموذج مختلط بدل الانحدار العادي":"وهو قليل نسبيا"}.`);
+  else if(t.startsWith("تحليل البقاء")&&d.groups){if(d.logrank)L.push(`اختبار Log Rank ${sigW(d.logrank.p)}: ${d.logrank.p<.05?"منحنيات البقاء تختلف بين المجموعات":"لا دليل على اختلاف منحنيات البقاء بين المجموعات"}.`)}
+  else if(t.startsWith("انحدار كوكس")&&d.coef){d.coef.forEach(c=>L.push(`${c.name}: نسبة الخطر Exp(B) = ${fmt(c.hr)} (${c.p<.05?"دالة":"غير دالة"} إحصائيا) أي ${c.hr>1?"زيادة":"انخفاض"} الخطر بنسبة ${fmt(Math.abs(c.hr-1)*100,1)}% لكل زيادة وحدة.`))}
+  else if(t.startsWith("التحليل التمييزي")&&d.acc!=null)L.push(`صنّفت الدوال المميِّزة ${fmt(d.acc*100,1)}% من الحالات تصنيفا صحيحا (دقة على نفس البيانات، فهي متفائلة).`);
+  else if(t.startsWith("تحليل العوامل")&&d.kmo!=null)L.push(`KMO = ${fmt(d.kmo)} (${d.kmo>=.8?"جيد جدا":d.kmo>=.7?"جيد":d.kmo>=.6?"مقبول":"ضعيف: العينة أو المتغيرات قد لا تناسب تحليل العوامل"}) واختبار Bartlett ${sigW(d.bartlett.p)} ${d.bartlett.p<.05?"(المصفوفة ليست مصفوفة وحدة، والتحليل مناسب)":""}. استُخرج ${d.nf} عاملا.`);
+  else if(t.startsWith("الثبات")&&d.alpha!=null)L.push(`معامل ألفا = ${fmt(d.alpha)}: ثبات ${d.alpha>=.9?"ممتاز":d.alpha>=.8?"جيد":d.alpha>=.7?"مقبول":d.alpha>=.6?"ضعيف":"غير مقبول"}.`);
+  else if(t.startsWith("منحنى ROC")&&d.auc!=null)L.push(`المساحة تحت المنحنى AUC = ${fmt(d.auc)}: قدرة تمييز ${d.auc>=.9?"ممتازة":d.auc>=.8?"جيدة":d.auc>=.7?"مقبولة":d.auc>.5?"ضعيفة":"لا تفوق الصدفة"}.`);
+  }catch(e){return""}
+  return L.length?`<div class="interp"><b>💡 التفسير التلقائي</b><br>${L.map(esc).join("<br>")}<div class="note">تفسير آلي مبسّط يعتمد على القيم الحرجة المعتادة (α = 0.05). راجع الافتراضات والسياق قبل الاعتماد عليه.</div></div>`:""}
+{const st=document.createElement("style");st.textContent=`.interp{background:#eefaf0;border:1px solid #bfe3c6;border-radius:8px;padding:8px 12px;margin:8px 0;line-height:1.8}`;document.head.appendChild(st)}
+const _show2=show;show=function(t,h,d){_show2(t,h+autoInterp(t,d),d)};
+/* فحص الافتراضات بنقرة واحدة */
+function runAssume(a){need(a.y!=null,"اختر المتغير الرقمي");const yi=+a.y,all=rows.map(r=>cv(r,yi)),miss=all.filter(v=>isNaN(v)).length;let gm;
+  if(a.g!=null)gm=[...groups(yi,+a.g).entries()];else gm=[["الكل",all.filter(v=>!isNaN(v))]];const lines=[],V=[];
+  const rowsT=gm.map(([k,x])=>{const sh=x.length>=3?shapiro(x):{W:NaN,p:NaN},q1=quant(x,.25),q3=quant(x,.75),iqr=q3-q1,out=x.filter(v=>v<q1-1.5*iqr||v>q3+1.5*iqr).length,m=mean(x),s=sd(x),zo=x.filter(v=>Math.abs((v-m)/s)>3).length;return{k,n:x.length,W:sh.W,p:sh.p,sk:skew(x),ku:kurt(x),out,zo}});
+  const R={groups:rowsT,missing:miss};let lev=null;if(gm.length>1){lev=levene(gm.map(g=>g[1]));R.levene=lev}
+  const nonNormal=rowsT.some(r=>r.p<.05&&r.n<200),small=rowsT.some(r=>r.n<20),eqVar=!lev||lev.p>=.05;
+  let h=`<p>المتغير: <b>${nm(yi)}</b>${a.g!=null?` حسب <b>${nm(+a.g)}</b>`:""}. القيم المفقودة: ${miss}.</p>`+tbl(["المجموعة","N","Shapiro-Wilk W","p","الالتواء","التفلطح","قيم شاذة (IQR)","قيم |z|>3"],rowsT.map(r=>[esc(a.g!=null?lab(+a.g,r.k):r.k),r.n,fmt(r.W),fp(r.p),fmt(r.sk),fmt(r.ku),r.out,r.zo]))+(lev?tbl(["اختبار ليفين لتجانس التباين","F","p"],[["بين المجموعات",fmt(lev.F),fp(lev.p)]]):"");
+  const v=[];v.push(rowsT.every(r=>isNaN(r.p)||r.p>=.05)?"✔ التوزيع طبيعي تقريبا في كل المجموعات (Shapiro-Wilk).":`✘ ${rowsT.filter(r=>r.p<.05).length} مجموعة تنحرف عن الطبيعية${rowsT.every(r=>r.n>=30)?" (لكن العينات كبيرة، N ≥ 30، فالاختبارات المعلمية تبقى معقولة)":""}.`);
+  if(lev)v.push(eqVar?"✔ تجانس التباين مقبول (ليفين).":"✘ التباين غير متجانس بين المجموعات (ليفين): استعمل Welch أو Games-Howell.");
+  if(rowsT.some(r=>r.out>0))v.push(`⚠ توجد قيم شاذة (${sum(rowsT.map(r=>r.out))}) بمعيار IQR: افحصها قبل التحليل.`);if(small)v.push("⚠ بعض المجموعات أقل من 20 حالة: قوة الاختبار منخفضة.");
+  let rec;if(gm.length===2)rec=(nonNormal||small&&nonNormal)?"التوصية: اختبار مان-ويتني":eqVar?"التوصية: اختبار T للعينات المستقلة":"التوصية: اختبار T بتصحيح Welch";else if(gm.length>2)rec=nonNormal?"التوصية: كروسكال-واليس":eqVar?"التوصية: ANOVA أحادي + Tukey":"التوصية: ANOVA مع Welch + Games-Howell";else rec=nonNormal?"التوصية: استعمل مقاييس لا معلمية (الوسيط/الرتب)":"البيانات مناسبة للاختبارات المعلمية";
+  R.recommendation=rec;h+=`<div class="interp"><b>الخلاصة</b><br>${v.join("<br>")}<br><b>${rec}</b></div>`;show("فحص الافتراضات",h,R)}
+specs.assume={t:"فحص افتراضات الاختبارات بنقرة واحدة",f:[["y","المتغير الرقمي",numO],["g","متغير المجموعات (اختياري)",()=>'<option value="">(بدون)</option>'+catO()]],run:runAssume};
+/* تصدير بنمط APA */
+function exportAPA(){const o=$("out");if(o.querySelector(".empty"))return alert("لا توجد نتائج");const c=o.cloneNode(true);c.querySelectorAll(".x").forEach(x=>x.remove());let n=0;c.querySelectorAll(".blk").forEach(b=>{n++;const h3=b.querySelector("h3");h3.outerHTML=`<p style="margin:14px 0 0"><b>الجدول ${n}</b></p><p style="margin:0 0 4px"><i>${h3.textContent}</i></p>`});
+  const css="body{font-family:'Times New Roman',Tahoma,serif;direction:rtl;padding:24px;font-size:12pt}table{border-collapse:collapse;border-top:2px solid #000;border-bottom:2px solid #000;margin:4px 0 10px}th{border-bottom:1px solid #000;font-weight:normal;font-style:italic;padding:3px 12px;text-align:center}td{padding:3px 12px;text-align:center;border:none}td:first-child{text-align:right}.note,.interp{font-size:10pt}.interp{border:none;background:none;padding:0}svg{max-width:100%}";
+  download(new TextEncoder().encode(`<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>APA</title><style>${css}</style></head><body>${c.innerHTML}</body></html>`),"ihsai-apa.doc","application/msword")}
+(function(){const f=MENUS[0][1];f.splice(f.length,0,["⬇ تصدير النتائج بنمط APA (Word)","exportAPA()"]);MENUS[1][1].push(["التفسير التلقائي: تشغيل/إيقاف","AUTOINT=!AUTOINT;show('التفسير التلقائي','<p>'+(AUTOINT?'مُفعَّل':'مُعطَّل')+'</p>')"]);
+  MENUS[4][1].unshift(["✅ فحص افتراضات الاختبارات (بنقرة)","dlg('assume')"]);
+  const bar=document.querySelector(".menubar");bar.querySelectorAll(".mn").forEach(x=>x.remove());const fl=$("flt");MENUS.forEach((m,i)=>{const d=document.createElement("div");d.className="mn";d.innerHTML=`<button onclick="toggleMenu(event,${i})">${m[0]}</button><div class="dd" id="dd${i}">${m[1].map(it=>it==="-"?'<hr>':it.length===1?`<div class="hd">${it[0]}</div>`:`<a onclick="closeMenus();${it[1].replace(/"/g,"&quot;")}">${it[0]}</a>`).join("")}</div>`;bar.insertBefore(d,fl)})})();
+
+updInfo();updOutline();
 
 init();
 </script>
