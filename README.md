@@ -47,4 +47,7 @@ Free statistics program with a full Arabic (right-to-left) interface for Windows
 MIT, see [LICENSE](LICENSE).
 
 ## Windows versions / نسخ ويندوز
-The portable exe is built with Electron 22.3 (Chromium 108, the last Electron line that supports Windows 7 and 8): it targets Windows 7 SP1, 8, 8.1, 10 and 11 (x64). Limits: Windows 7 needs Service Pack 1; Chromium 108 no longer receives security patches, so the program only opens local data files and never browses the web. The code is checked to compile for Chrome 108 (esbuild target); the exe itself has not been run on Windows 7 by the author.
+Each release has two portable exes:
+- `Ihsai-<version>-win10-11-x64.exe`: current Electron (45), Windows 10 and 11.
+- `Ihsai-<version>-win7-x64.exe`: Electron 22.3.27 (Chromium 108, the last line supporting Windows 7 and 8), Windows 7 SP1 and up. Limits: needs Service Pack 1; Chromium 108 gets no security patches, so the program only opens local data files and never browses the web.
+Both are built from the same `src/index.html` by the workflow (matrix; the Win7 job swaps in `package.win7.json`). The code compiles for the Chrome 108 target (esbuild); the exes have not been run on real Windows by the author.

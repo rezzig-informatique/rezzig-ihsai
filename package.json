@@ -2,7 +2,7 @@
   "name": "ihsai",
   "productName": "Ihsai",
   "version": "0.5.1",
-  "description": "إحصائي: free statistics program with an Arabic interface (SPSS .sav, Excel, CSV) (Windows 7 SP1 / 8 / 10 / 11, Electron 22 = Chromium 108)",
+  "description": "إحصائي: free statistics program with an Arabic interface (SPSS .sav, Excel, CSV). Windows 10/11 build.",
   "main": "main.js",
   "license": "MIT",
   "author": "rezzig-informatique",
@@ -11,8 +11,8 @@
     "dist": "electron-builder --win portable --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "22.3.27",
-    "electron-builder": "24.13.3"
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "org.rezzig.ihsai",
@@ -25,7 +25,7 @@
       "target": "portable"
     },
     "portable": {
-      "artifactName": "Ihsai-${version}-portable.exe"
+      "artifactName": "Ihsai-${version}-win10-11-x64.exe"
     },
     "directories": {
       "output": "dist"
