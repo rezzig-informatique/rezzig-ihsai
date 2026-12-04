@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           cd dist
-          sha256sum Ihsai-*-portable.exe Ihsai-*-x64.exe 2>/dev/null | tee SHA256SUMS-${{ matrix.target }}.txt
+          sha256sum Ihsai-*-x64.exe | tee SHA256SUMS-${{ matrix.target }}.txt
       - uses: actions/upload-artifact@v4
         with:
           name: ihsai-${{ matrix.target }}
