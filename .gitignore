@@ -1,0 +1,9 @@
+node_modules/
+dist/
+tests/*.sav
+tests/*.zsav
+tests/*.xlsx
+tests/*.pkl
+tests/res.json
+tests/h*.html
+tests/resave_*
