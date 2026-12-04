@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>إحصائي - برنامج التحليل الإحصائي</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f3f5f9;--pan:#fff;--pri:#1f5fbf;--pri2:#e8f0fd;--bd:#d5dbe6;--tx:#1d2433;--mut:#6b7587}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font-family:"Segoe UI","Noto Sans Arabic",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--tx);font-size:14px;height:100vh;display:flex;flex-direction:column}
+header{background:var(--pri);color:#fff;display:flex;align-items:center;gap:14px;padding:8px 16px}
+header h1{margin:0;font-size:18px}
+header small{opacity:.8}
+.bar{background:var(--pan);border-bottom:1px solid var(--bd);padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bar .sep{width:1px;height:26px;background:var(--bd);margin:0 6px}
+button{font:inherit;border:1px solid var(--bd);background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer;color:var(--tx)}
+button:hover{background:var(--pri2);border-color:var(--pri)}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.pri:hover{background:#174b96}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:10px;min-height:0}
+section{min-width:0;background:var(--pan);border:1px solid var(--bd);border-radius:8px;display:flex;flex-direction:column;min-height:0}
+section>h2{margin:0;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--bd);background:#fafbfd;border-radius:8px 8px 0 0;display:flex;justify-content:space-between;align-items:center}
+.scroll{overflow:auto;flex:1}
+table.grid{border-collapse:collapse;direction:ltr}
+table.grid th,table.grid td{max-width:220px;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--bd);padding:3px 8px;min-width:84px;height:26px;white-space:nowrap}
+table.grid th{background:#eef1f7;position:sticky;top:0;font-weight:600;direction:rtl;cursor:pointer}
+table.grid th.rn,table.grid td.rn{min-width:38px;background:#eef1f7;text-align:center;color:var(--mut);position:sticky;left:0}
+table.grid td{direction:ltr;text-align:left;outline:none}
+table.grid td:focus{background:#fff8d6;box-shadow:inset 0 0 0 2px var(--pri)}
+th .ty{font-weight:400;color:var(--mut);font-size:11px;display:block}
+#out{padding:12px}
+.blk{margin-bottom:22px;border-bottom:1px dashed var(--bd);padding-bottom:12px}
+.blk h3{margin:0 0 8px;color:var(--pri);font-size:15px}
+table.res{border-collapse:collapse;margin:6px 0 10px;min-width:60%}
+table.res th{background:#eef1f7;text-align:center}
+table.res th,table.res td{border:1px solid var(--bd);padding:4px 10px;text-align:center}
+table.res td:first-child{text-align:right;font-weight:600}
+.note{color:var(--mut);font-size:12.5px}
+.sig{color:#b3261e;font-weight:700}
+.dlg{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;z-index:10}
+.dlg.on{display:flex}
+.box{background:#fff;border-radius:10px;padding:16px 18px;width:min(560px,94vw);max-height:90vh;overflow:auto}
+.box h3{margin:0 0 10px}
+.box label{display:block;margin:10px 0 4px;font-weight:600}
+.box select,.box input[type=text]{width:100%;padding:6px;border:1px solid var(--bd);border-radius:6px;font:inherit}
+.box select[multiple]{height:140px}
+.row{display:flex;gap:8px;justify-content:flex-start;margin-top:14px}
+.empty{color:var(--mut);text-align:center;padding:40px 10px}
+@media print{header,.bar,section:first-child{display:none}main{display:block}}
+</style>
+</head>
+<body>
+<header><h1>إحصائي</h1><small>برنامج التحليل الإحصائي المجاني - نسخة تجريبية 0.2</small></header>
+<div class="bar">
+ <button class="pri" onclick="openFile()">📂 فتح ملف (SPSS ‎.sav / Excel / CSV)</button>
+ <button onclick="sample()">🧪 بيانات تجريبية</button>
+ <button onclick="saveSav()">💾 حفظ كـ SPSS (.sav)</button>
+ <button onclick="saveCSV()">💾 حفظ CSV</button>
+ <button onclick="varsDlg()">🏷 المتغيرات</button>
+ <button id="tl" onclick="toggleLabels()">عرض التسميات</button>
+ <span class="sep"></span>
+ <button onclick="addRows(10)">+ أسطر</button>
+ <button onclick="addCol()">+ متغير</button>
+ <button onclick="clearAll()">🗑 مسح</button>
+ <span class="sep"></span>
+ <button class="pri" onclick="dlg('desc')">الإحصاء الوصفي</button>
+ <button class="pri" onclick="dlg('freq')">التكرارات</button>
+ <button class="pri" onclick="dlg('ttest')">اختبار T</button>
+ <button class="pri" onclick="dlg('anova')">تحليل التباين (ANOVA)</button>
+ <button class="pri" onclick="dlg('mw')">مان-ويتني</button>
+ <button class="pri" onclick="dlg('kw')">كروسكال-واليس</button>
+ <button class="pri" onclick="dlg('corr')">الارتباط</button>
+ <button class="pri" onclick="dlg('chi')">كاي تربيع</button>
+ <button class="pri" onclick="dlg('reg')">الانحدار الخطي</button>
+ <button class="pri" onclick="dlg('chart')">رسم بياني</button>
+ <span class="sep"></span>
+ <button onclick="window.print()">🖨 طباعة النتائج</button>
+ <button onclick="clearOut()">مسح النتائج</button>
+ <input type="file" id="fi" accept=".csv,.txt,.tsv,.xlsx,.sav,.zsav" style="display:none">
+</div>
+<main>
+ <section><h2>البيانات <span class="note" id="info"></span></h2><div class="scroll"><table class="grid" id="grid"></table></div></section>
+ <section><h2>النتائج</h2><div class="scroll" id="out"><div class="empty">اختر تحليلا من الشريط في الأعلى. جرّب «بيانات تجريبية» أولا.</div></div></section>
+</main>
+<div class="dlg" id="dlg"><div class="box" id="box"></div></div>
+
+<script>
+"use strict";
+/* ============ بيانات ============ */
+let cols=[],rows=[];
+const $=id=>document.getElementById(id);
+function init(){cols=[];rows=[];for(let i=0;i<4;i++)cols.push({name:"VAR"+(i+1)});for(let r=0;r<20;r++)rows.push(cols.map(()=>""));render()}
+function render(){
+  let h='<tr><th class="rn">#</th>'+cols.map((c,i)=>`<th onclick="renameCol(${i})" title="${esc(c.label||"اضغط لتغيير الاسم")}">${esc(c.name)}<span class="ty">${isNum(i)?"رقمي":"نصي"}</span></th>`).join("")+"</tr>";
+  rows.forEach((r,ri)=>{h+=`<tr><td class="rn">${ri+1}</td>`+cols.map((c,ci)=>`<td contenteditable="true" data-r="${ri}" data-c="${ci}">${esc(disp(ci,r[ci]??""))}</td>`).join("")+"</tr>"});
+  $("grid").innerHTML=h;
+  $("info").textContent=`${rows.filter(r=>r.some(x=>x!==""&&x!=null)).length} حالة، ${cols.length} متغير`;
+}
+$("grid").addEventListener("input",e=>{const t=e.target;if(t.dataset.r!=null)rows[+t.dataset.r][+t.dataset.c]=parseCell(cols[+t.dataset.c],t.textContent)});
+$("grid").addEventListener("blur",e=>{const t=e.target;if(t.dataset&&t.dataset.r!=null)render()},true);
+$("grid").addEventListener("paste",e=>{
+  const t=e.target;if(t.dataset.r==null)return;
+  const txt=(e.clipboardData||window.clipboardData).getData("text");
+  if(!/[\t\n]/.test(txt))return;
+  e.preventDefault();
+  const r0=+t.dataset.r,c0=+t.dataset.c;
+  txt.replace(/\r/g,"").replace(/\n$/,"").split("\n").forEach((ln,i)=>{
+    while(rows.length<=r0+i)rows.push(cols.map(()=>""));
+    ln.split("\t").forEach((v,j)=>{while(cols.length<=c0+j){cols.push({name:"VAR"+(cols.length+1)});rows.forEach(r=>r.push(""))}rows[r0+i][c0+j]=v.trim()})});
+  render();
+});
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function num(v){if(v===""||v==null)return NaN;const s=String(v).replace(",",".").trim();return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)?parseFloat(s):NaN}
+function isNum(ci){if(cols[ci]&&cols[ci].kind==="str")return false;let n=0,t=0;for(const r of rows){const v=r[ci];if(v===""||v==null)continue;t++;if(!isNaN(num(v)))n++}return t>0&&n===t}
+function colVals(ci){return rows.map(r=>r[ci]).filter(v=>!isMissCell(ci,v))}
+function numCol(ci){return rows.map(r=>cv(r,ci))}
+function addRows(n){for(let i=0;i<n;i++)rows.push(cols.map(()=>""));render()}
+function addCol(){cols.push({name:"VAR"+(cols.length+1)});rows.forEach(r=>r.push(""));render()}
+function renameCol(i){varsDlg()}
+function clearAll(){if(confirm("مسح كل البيانات؟"))init()}
+function clearOut(){$("out").innerHTML='<div class="empty">لا توجد نتائج.</div>'}
+function openFile(){$("fi").click()}
+
+function parseCSV(t){t=t.replace(/^\uFEFF/,"");const first=t.split("\n")[0];const d=(first.match(/\t/g)||[]).length>(first.match(/;/g)||[]).length&&(first.match(/\t/g)||[]).length>(first.match(/,/g)||[]).length?"\t":((first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?";":",");
+  const out=[];let row=[],cur="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c=='"'){if(t[i+1]=='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c=='"')q=true;else if(c==d){row.push(cur);cur=""}
+    else if(c=="\n"){row.push(cur);out.push(row);row=[];cur=""}else if(c!="\r")cur+=c}
+  if(cur!==""||row.length){row.push(cur);out.push(row)}return out.filter(r=>r.some(x=>x!==""))}
+function loadCSV(t){const d=parseCSV(t);if(!d.length)return alert("الملف فارغ");
+  cols=d[0].map((n,i)=>({name:(n||"VAR"+(i+1)).trim()}));rows=d.slice(1).map(r=>cols.map((_,i)=>(r[i]??"").trim()));meta={fname:"data",fileLabel:"",weight:"",showLabels:false,warn:[]};render();
+  show("تم فتح الملف",`<p>${rows.length} حالة و ${cols.length} متغير.</p>`)}
+function saveCSV(){const q=s=>/[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+  const t=[cols.map(c=>q(c.name)).join(",")].concat(rows.filter(r=>r.some(x=>x!=="")).map(r=>r.map(q).join(","))).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+t],{type:"text/csv"}));a.download="data.csv";a.click()}
+function sample(){
+  let s=12345;const rnd=()=>(s=(s*1103515245+12345)%2147483648)/2147483648;
+  const nr=()=>{let u=0;for(let i=0;i<12;i++)u+=rnd();return u-6};
+  cols=[{name:"الجنس"},{name:"المجموعة"},{name:"العمر"},{name:"ساعات_المراجعة"},{name:"الدرجة"},{name:"الدرجة_بعد"}];rows=[];
+  for(let i=0;i<60;i++){const g=i%2?"ذكر":"أنثى",grp=["أ","ب","ج"][i%3];const h=Math.max(0,Math.round((6+nr()*2.5)*10)/10);
+    const sc=Math.round(Math.min(100,Math.max(0,38+h*4.2+(grp=="ب"?5:grp=="ج"?9:0)+nr()*6))*10)/10;
+    rows.push([g,grp,String(Math.round(19+Math.abs(nr())*2)),String(h),String(sc),String(Math.round(Math.min(100,sc+4+nr()*4)*10)/10)])}
+  cols.forEach(c=>c.kind="num");cols[0].kind=cols[1].kind="str";meta={fname:"sample",fileLabel:"",weight:"",showLabels:false,warn:[]};cols[0].vl=undefined;render()}
+
+/* ============ دوال رياضية ============ */
+function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
+  let y=x,t=x+5.5;t-=(x+.5)*Math.log(t);let s=1.000000000190015;for(const k of c)s+=k/++y;return -t+Math.log(2.5066282746310005*s/x)}
+function betacf(a,b,x){let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<1e-300)d=1e-300;d=1/d;let h=d;
+  for(let m=1;m<=300;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+aa/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+aa/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<3e-14)break}return h}
+function ibeta(x,a,b){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(lgam(a+b)-lgam(a)-lgam(b)+a*Math.log(x)+b*Math.log(1-x));
+  return x<(a+1)/(a+b+2)?bt*betacf(a,b,x)/a:1-bt*betacf(b,a,1-x)/b}
+function gammp(a,x){if(x<=0)return 0;if(x<a+1){let ap=a,s=1/a,del=s;for(let n=0;n<500;n++){ap++;del*=x/ap;s+=del;if(Math.abs(del)<Math.abs(s)*1e-14)break}return s*Math.exp(-x+a*Math.log(x)-lgam(a))}
+  let b=x+1-a,c=1e300,d=1/b,h=d;for(let i=1;i<500;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-14)break}
+  return 1-Math.exp(-x+a*Math.log(x)-lgam(a))*h}
+const pT=(t,df)=>{const x=df/(df+t*t),p=ibeta(x,df/2,.5);return Math.min(1,p)}; // two-sided
+const pF=(f,d1,d2)=>f<=0?1:ibeta(d2/(d2+d1*f),d2/2,d1/2); // upper tail
+const pChi=(x,k)=>1-gammp(k/2,x/2);
+function erf(x){const t=1/(1+.3275911*Math.abs(x));const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return x>=0?y:-y}
+const pNormTwo=z=>1-erf(Math.abs(z)/Math.SQRT2);
+function qT(p2,df){let lo=0,hi=200;for(let i=0;i<80;i++){const m=(lo+hi)/2;if(pT(m,df)>p2)lo=m;else hi=m}return(lo+hi)/2}
+/* ============ إحصاء أساسي ============ */
+const sum=a=>a.reduce((s,x)=>s+x,0),mean=a=>sum(a)/a.length;
+const varS=a=>{const m=mean(a);return sum(a.map(x=>(x-m)**2))/(a.length-1)};
+const sd=a=>Math.sqrt(varS(a));
+function quant(a,p){const s=[...a].sort((x,y)=>x-y),h=(s.length-1)*p,l=Math.floor(h);return s[l]+(h-l)*((s[l+1]??s[l])-s[l])}
+function skew(a){const n=a.length,m=mean(a),s=sd(a);if(n<3||!s)return NaN;return n/((n-1)*(n-2))*sum(a.map(x=>((x-m)/s)**3))}
+function kurt(a){const n=a.length,m=mean(a),s=sd(a);if(n<4||!s)return NaN;return n*(n+1)/((n-1)*(n-2)*(n-3))*sum(a.map(x=>((x-m)/s)**4))-3*(n-1)**2/((n-2)*(n-3))}
+function ranks(a){const idx=a.map((v,i)=>[v,i]).sort((x,y)=>x[0]-y[0]),r=new Array(a.length);for(let i=0;i<idx.length;){let j=i;while(j+1<idx.length&&idx[j+1][0]===idx[i][0])j++;const rk=(i+j)/2+1;for(let k=i;k<=j;k++)r[idx[k][1]]=rk;i=j+1}return r}
+function pearson(x,y){const mx=mean(x),my=mean(y);let sxy=0,sxx=0,syy=0;for(let i=0;i<x.length;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2}return sxy/Math.sqrt(sxx*syy)}
+function fmt(x,d=3){if(x==null||isNaN(x))return"-";if(!isFinite(x))return x>0?"∞":"-∞";return(Math.abs(x)>=1e7||(Math.abs(x)<1e-4&&x!==0))?x.toExponential(2):(+x.toFixed(d)).toString()}
+function fp(p){if(isNaN(p))return"-";const s=p<0.001?"&lt; 0.001":p.toFixed(3);return `<bdi dir="ltr">${p<0.05?`<span class="sig">${s}</span>`:s}</bdi>`}
+function tbl(head,body){return`<table class="res"><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${body.map(r=>"<tr>"+r.map(c=>`<td>${c}</td>`).join("")+"</tr>").join("")}</table>`}
+function show(title,html){const o=$("out");if(o.querySelector(".empty"))o.innerHTML="";const d=document.createElement("div");d.className="blk";d.innerHTML=`<h3>${title}</h3>${html}`;o.prepend(d);o.parentElement.scrollTop=0}
+
+/* ============ الحوارات ============ */
+const nameOpts=(f,multi)=>cols.map((c,i)=>f(i)?`<option value="${i}">${esc(c.name)}</option>`:"").join("");
+const numO=()=>nameOpts(i=>isNum(i)),allO=()=>nameOpts(i=>true),catO=()=>nameOpts(i=>colVals(i).length>0);
+const specs={
+ desc:{t:"الإحصاء الوصفي",f:[["v","المتغيرات الرقمية",numO,1]],run:runDesc},
+ freq:{t:"التكرارات",f:[["v","المتغيرات",allO,1]],run:runFreq},
+ ttest:{t:"اختبار T",f:[["type","النوع",()=>'<option value="ind">عينتان مستقلتان</option><option value="pair">عينتان مرتبطتان</option><option value="one">عينة واحدة</option>'],["y","المتغير التابع (الرقمي)",numO],["g","متغير التجميع (لعينتين مستقلتين، قيمتان فقط)",catO],["z","المتغير الثاني (للعينتين المرتبطتين)",numO],["mu","القيمة المرجعية (لعينة واحدة)",null,0,"0"]],run:runT},
+ anova:{t:"تحليل التباين الأحادي",f:[["y","المتغير التابع",numO],["g","العامل (المجموعات)",catO]],run:runAnova},
+ corr:{t:"الارتباط",f:[["v","المتغيرات (اثنان أو أكثر)",numO,1],["m","الطريقة",()=>'<option value="p">بيرسون</option><option value="s">سبيرمان</option>']],run:runCorr},
+ chi:{t:"اختبار كاي تربيع للاستقلال",f:[["a","المتغير الأول",catO],["b","المتغير الثاني",catO]],run:runChi},
+ reg:{t:"الانحدار الخطي",f:[["y","المتغير التابع",numO],["x","المتغيرات المستقلة",numO,1]],run:runReg},
+ chart:{t:"رسم بياني",f:[["type","النوع",()=>'<option value="hist">مدرج تكراري</option><option value="box">صندوقي (Box plot)</option><option value="scatter">انتشار مع خط الانحدار</option><option value="bar">أعمدة (تكرارات)</option>'],["y","المتغير (Y)",allO],["x","المتغير (X) / المجموعات",allO]],run:runChart}
+};
+let cur=null;
+function dlg(k){cur=k;const s=specs[k];let h=`<h3>${s.t}</h3>`;
+  for(const f of s.f){const [id,lab,opts,multi,def]=f;h+=`<label>${lab}</label>`;
+    if(opts===null)h+=`<input type="text" id="f_${id}" value="${def||""}">`;
+    else h+=`<select id="f_${id}" ${multi?"multiple":""}>${opts()}</select>`}
+  h+=`<div class="row"><button class="pri" onclick="go()">تنفيذ</button><button onclick="closeD()">إلغاء</button></div>`;
+  $("box").innerHTML=h;$("dlg").classList.add("on")}
+function closeD(){$("dlg").classList.remove("on");$("box").style.width=""}
+function go(){const s=specs[cur],a={};for(const f of s.f){const el=$("f_"+f[0]);a[f[0]]=f[3]?[...el.selectedOptions].map(o=>+o.value):(el.value===""?null:(/^\d+$/.test(el.value)&&el.tagName=="SELECT"?+el.value:el.value))}
+  closeD();try{s.run(a)}catch(e){show("خطأ",`<p>${esc(e.message)}</p>`)}}
+$("dlg").addEventListener("mousedown",e=>{if(e.target.id=="dlg")closeD()});
+const nm=i=>esc(cols[i].name);
+function need(c,msg){if(!c)throw new Error(msg)}
+
+/* ============ التحاليل ============ */
+function runDesc(a){need(a.v.length,"اختر متغيرا رقميا واحدا على الأقل");
+  const body=a.v.map(i=>{const x=numCol(i).filter(v=>!isNaN(v));return[nm(i),x.length,fmt(mean(x)),fmt(quant(x,.5)),fmt(sd(x)),fmt(Math.min(...x)),fmt(Math.max(...x)),fmt(quant(x,.25)),fmt(quant(x,.75)),fmt(skew(x)),fmt(kurt(x))]});
+  show("الإحصاء الوصفي",tbl(["المتغير","N","المتوسط","الوسيط","الانحراف المعياري","الأدنى","الأعلى","الربيع 1","الربيع 3","الالتواء","التفلطح"],body))}
+function runFreq(a){need(a.v.length,"اختر متغيرا");let h="";
+  for(const i of a.v){const vs=colVals(i),n=vs.length,m=new Map();vs.forEach(v=>m.set(v,(m.get(v)||0)+1));
+    let ks=[...m.keys()];ks.sort((p,q)=>isNum(i)?num(p)-num(q):String(p).localeCompare(q,"ar"));let cum=0;
+    h+=`<b>${nm(i)}</b>`+tbl(["القيمة","التكرار","النسبة %","التراكمية %"],ks.map(k=>{const c=m.get(k);cum+=c;return[esc(lab(i,k)),c,fmt(c/n*100,1),fmt(cum/n*100,1)]}).concat([["المجموع",n,"100",""]]))}
+  show("التكرارات",h)}
+function groups(yi,gi){const m=new Map();rows.forEach(r=>{const y=cv(r,yi),g=r[gi];if(!isNaN(y)&&!isMissCell(gi,g)){if(!m.has(g))m.set(g,[]);m.get(g).push(y)}});return m}
+function runT(a){
+  if(a.type=="one"){need(a.y!=null,"اختر المتغير التابع");const x=numCol(+a.y).filter(v=>!isNaN(v)),mu=num(a.mu)||0,n=x.length,s=sd(x),t=(mean(x)-mu)/(s/Math.sqrt(n)),df=n-1,p=pT(t,df),ci=qT(.05,df)*s/Math.sqrt(n);
+    return show("اختبار T لعينة واحدة",tbl(["المتغير","N","المتوسط","ع","القيمة المرجعية","t","df","p","فاصل ثقة 95%"],[[nm(+a.y),n,fmt(mean(x)),fmt(s),mu,fmt(t),df,fp(p),`[${fmt(mean(x)-ci)} ; ${fmt(mean(x)+ci)}]`]]))}
+  if(a.type=="pair"){need(a.y!=null&&a.z!=null,"اختر المتغيرين");const d=[];rows.forEach(r=>{const p=cv(r,+a.y),q=cv(r,+a.z);if(!isNaN(p)&&!isNaN(q))d.push(p-q)});const n=d.length,s=sd(d),t=mean(d)/(s/Math.sqrt(n)),df=n-1,p=pT(t,df),ci=qT(.05,df)*s/Math.sqrt(n),dz=mean(d)/s;
+    return show("اختبار T لعينتين مرتبطتين",tbl(["الزوج","N","متوسط الفرق","ع الفرق","t","df","p","حجم الأثر (d)","فاصل ثقة 95%"],[[nm(+a.y)+" − "+nm(+a.z),n,fmt(mean(d)),fmt(s),fmt(t),df,fp(p),fmt(dz),`[${fmt(mean(d)-ci)} ; ${fmt(mean(d)+ci)}]`]]))}
+  need(a.y!=null&&a.g!=null,"اختر المتغير التابع ومتغير التجميع");const m=groups(+a.y,+a.g);need(m.size==2,`متغير التجميع فيه ${m.size} قيمة، والمطلوب قيمتان بالضبط (استعمل ANOVA لأكثر من ذلك)`);
+  const [k1,k2]=[...m.keys()],x1=m.get(k1),x2=m.get(k2),n1=x1.length,n2=x2.length,v1=varS(x1),v2=varS(x2);
+  const se=Math.sqrt(v1/n1+v2/n2),t=(mean(x1)-mean(x2))/se,df=(v1/n1+v2/n2)**2/((v1/n1)**2/(n1-1)+(v2/n2)**2/(n2-1)),p=pT(t,df);
+  const sp=Math.sqrt(((n1-1)*v1+(n2-1)*v2)/(n1+n2-2)),ts=(mean(x1)-mean(x2))/(sp*Math.sqrt(1/n1+1/n2)),pe=pT(ts,n1+n2-2),d=(mean(x1)-mean(x2))/sp;
+  const lev=levene([x1,x2]);
+  show("اختبار T لعينتين مستقلتين",`<b>إحصاءات المجموعات</b>`+tbl(["المجموعة","N","المتوسط","ع","خطأ معياري"],[[esc(lab(+a.g,k1)),n1,fmt(mean(x1)),fmt(Math.sqrt(v1)),fmt(Math.sqrt(v1/n1))],[esc(lab(+a.g,k2)),n2,fmt(mean(x2)),fmt(Math.sqrt(v2)),fmt(Math.sqrt(v2/n2))]])+
+   `<b>الاختبار</b>`+tbl(["الطريقة","t","df","p","الفرق","حجم الأثر (d كوهن)"],[["تباين متساو",fmt(ts),n1+n2-2,fp(pe),fmt(mean(x1)-mean(x2)),fmt(d)],["Welch (تباين غير متساو)",fmt(t),fmt(df,2),fp(p),fmt(mean(x1)-mean(x2)),fmt(d)]])+
+   `<p class="note">اختبار ليفين لتساوي التباين: F = ${fmt(lev.F)}، p = ${fp(lev.p)}. إذا كان p أقل من 0.05 اعتمد سطر Welch.</p>`)}
+function levene(gs){const zs=gs.map(g=>{const md=quant(g,.5);return g.map(v=>Math.abs(v-md))}),N=sum(zs.map(z=>z.length)),k=gs.length,gm=mean(zs.flat());
+  const ssb=sum(zs.map(z=>z.length*(mean(z)-gm)**2)),ssw=sum(zs.map(z=>sum(z.map(v=>(v-mean(z))**2))));const F=(ssb/(k-1))/(ssw/(N-k));return{F,p:pF(F,k-1,N-k)}}
+function runAnova(a){need(a.y!=null&&a.g!=null,"اختر المتغير التابع والعامل");const m=groups(+a.y,+a.g);need(m.size>=2,"العامل يجب أن يحتوي مجموعتين على الأقل");
+  const gs=[...m.values()],keys=[...m.keys()],all=gs.flat(),N=all.length,k=gs.length,gm=mean(all);
+  const ssb=sum(gs.map(g=>g.length*(mean(g)-gm)**2)),ssw=sum(gs.map(g=>sum(g.map(v=>(v-mean(g))**2)))),dfb=k-1,dfw=N-k,F=(ssb/dfb)/(ssw/dfw),p=pF(F,dfb,dfw),eta=ssb/(ssb+ssw),lev=levene(gs);
+  let h=`<b>إحصاءات المجموعات</b>`+tbl(["المجموعة","N","المتوسط","ع"],keys.map((kk,i)=>[esc(lab(+a.g,kk)),gs[i].length,fmt(mean(gs[i])),fmt(sd(gs[i]))]))+
+   `<b>جدول ANOVA</b>`+tbl(["المصدر","مجموع المربعات","df","متوسط المربعات","F","p"],[["بين المجموعات",fmt(ssb),dfb,fmt(ssb/dfb),fmt(F),fp(p)],["داخل المجموعات",fmt(ssw),dfw,fmt(ssw/dfw),"",""],["الكلي",fmt(ssb+ssw),N-1,"","",""]])+
+   `<p class="note">حجم الأثر η² = ${fmt(eta)}. اختبار ليفين: F = ${fmt(lev.F)}، p = ${fp(lev.p)}.</p>`;
+  if(p<0.05&&k>2){const mse=ssw/dfw,rows2=[],nc=k*(k-1)/2;for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){const d=mean(gs[i])-mean(gs[j]),t=d/Math.sqrt(mse*(1/gs[i].length+1/gs[j].length)),pr=pT(t,dfw);rows2.push([esc(keys[i])+" − "+esc(keys[j]),fmt(d),fmt(t),fp(Math.min(1,pr*nc))])}
+    h+=`<b>مقارنات بعدية (Bonferroni)</b>`+tbl(["المقارنة","الفرق","t","p معدّل"],rows2)}
+  show("تحليل التباين الأحادي (ANOVA)",h)}
+function runCorr(a){need(a.v.length>=2,"اختر متغيرين على الأقل");const vs=a.v;let hr=[],hp=[];
+  const R=vs.map(i=>vs.map(j=>{if(i==j)return{r:1,p:NaN,n:0};const x=[],y=[];rows.forEach(r=>{const p=cv(r,i),q=cv(r,j);if(!isNaN(p)&&!isNaN(q)){x.push(p);y.push(q)}});
+    const r=a.m=="s"?pearson(ranks(x),ranks(y)):pearson(x,y),n=x.length,t=r*Math.sqrt((n-2)/(1-r*r));return{r,n,p:pT(t,n-2)}}));
+  const body=vs.map((i,ri)=>[nm(i)].concat(vs.map((j,ci)=>ri==ci?"1":`${fmt(R[ri][ci].r)}<br><small>p ${R[ri][ci].p<0.001?"&lt; 0.001":"= "+fmt(R[ri][ci].p)} (N=${R[ri][ci].n})</small>`+(R[ri][ci].p<0.05?" <span class=sig>*</span>":""))));
+  show("مصفوفة الارتباط ("+(a.m=="s"?"سبيرمان":"بيرسون")+")",tbl([""].concat(vs.map(nm)),body)+`<p class="note">* دال إحصائيا عند 0.05.</p>`)}
+function runChi(a){need(a.a!=null&&a.b!=null&&a.a!=a.b,"اختر متغيرين مختلفين");const A=[],B=[],m=new Map();rows.forEach(r=>{const p=r[+a.a],q=r[+a.b];if(!isMissCell(+a.a,p)&&!isMissCell(+a.b,q)){if(!A.includes(p))A.push(p);if(!B.includes(q))B.push(q);m.set(p+"\u0001"+q,(m.get(p+"\u0001"+q)||0)+1)}});
+  need(A.length>1&&B.length>1,"كل متغير يحتاج قيمتين مختلفتين على الأقل");A.sort();B.sort();
+  const O=A.map(p=>B.map(q=>m.get(p+"\u0001"+q)||0)),rt=O.map(sum),ct=B.map((_,j)=>sum(O.map(r=>r[j]))),N=sum(rt);let chi=0,low=0;
+  O.forEach((r,i)=>r.forEach((o,j)=>{const e=rt[i]*ct[j]/N;chi+=(o-e)**2/e;if(e<5)low++}));const df=(A.length-1)*(B.length-1),p=pChi(chi,df),V=Math.sqrt(chi/(N*(Math.min(A.length,B.length)-1)));
+  show("كاي تربيع للاستقلال",`<b>الجدول التقاطعي</b>`+tbl([nm(+a.a)+" \\ "+nm(+a.b)].concat(B.map(b=>esc(lab(+a.b,b))),["المجموع"]),A.map((p,i)=>[esc(lab(+a.a,p))].concat(O[i],[rt[i]])).concat([["المجموع"].concat(ct,[N])]))+
+   tbl(["χ²","df","p","V كرامر"],[[fmt(chi),df,fp(p),fmt(V)]])+(low?`<p class="note">تنبيه: ${low} خلية قيمتها المتوقعة أقل من 5، فالنتيجة قد لا تكون دقيقة.</p>`:""))}
+function solve(A,b){const n=A.length,M=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;[M[i],M[p]]=[M[p],M[i]];if(Math.abs(M[i][i])<1e-12)throw new Error("المتغيرات المستقلة مترابطة تماما (تعدد خطي)");for(let r=0;r<n;r++)if(r!=i){const f=M[r][i]/M[i][i];for(let c=i;c<=n;c++)M[r][c]-=f*M[i][c]}}return M.map((r,i)=>r[n]/r[i])}
+function inv(A){const n=A.length;return A.map((_,j)=>solve(A,A.map((__,i)=>i==j?1:0)))}
+function runReg(a){need(a.y!=null&&a.x.length,"اختر المتغير التابع ومستقلا واحدا على الأقل");need(!a.x.includes(+a.y),"المتغير التابع لا يكون مستقلا");
+  const X=[],Y=[];rows.forEach(r=>{const y=cv(r,+a.y),xs=a.x.map(i=>cv(r,i));if(!isNaN(y)&&xs.every(v=>!isNaN(v))){Y.push(y);X.push([1,...xs])}});
+  const n=Y.length,k=X[0].length;need(n>k,"عدد الحالات غير كاف");
+  const XtX=X[0].map((_,i)=>X[0].map((__,j)=>sum(X.map(r=>r[i]*r[j])))),Xty=X[0].map((_,i)=>sum(X.map((r,t)=>r[i]*Y[t])));
+  const b=solve(XtX,Xty),res=Y.map((y,t)=>y-sum(b.map((bb,i)=>bb*X[t][i]))),sse=sum(res.map(e=>e*e)),sst=sum(Y.map(y=>(y-mean(Y))**2)),ssr=sst-sse,df=n-k,mse=sse/df,Xi=inv(XtX);
+  const r2=ssr/sst,ar2=1-(1-r2)*(n-1)/df,F=(ssr/(k-1))/mse,p=pF(F,k-1,df),sdx=a.x.map((i,j)=>sd(X.map(r=>r[j+1]))),sdy=sd(Y);
+  const names=["الثابت"].concat(a.x.map(nm));
+  const co=b.map((bb,i)=>{const se=Math.sqrt(mse*Xi[i][i]),t=bb/se;return[names[i],fmt(bb),fmt(se),i?fmt(bb*sdx[i-1]/sdy):"",fmt(t),fp(pT(t,df))]});
+  show("الانحدار الخطي المتعدد",`<p>المتغير التابع: <b>${nm(+a.y)}</b> (N = ${n})</p>`+tbl(["R","R²","R² المعدّل","الخطأ المعياري للتقدير"],[[fmt(Math.sqrt(r2)),fmt(r2),fmt(ar2),fmt(Math.sqrt(mse))]])+
+   tbl(["المصدر","مجموع المربعات","df","متوسط المربعات","F","p"],[["الانحدار",fmt(ssr),k-1,fmt(ssr/(k-1)),fmt(F),fp(p)],["البواقي",fmt(sse),df,fmt(mse),"",""],["الكلي",fmt(sst),n-1,"","",""]])+
+   tbl(["المتغير","B","خطأ معياري","Beta","t","p"],co))}
+/* ============ رسوم ============ */
+const W=520,H=320,PL=50,PR=16,PT=28,PB=44,pal=["#1f5fbf","#d9534f","#2e9d5b","#e0a21b","#8250c4","#16a2b8"];
+function axisY(lo,hi){let h="";const st=niceStep((hi-lo)/5);const a=Math.floor(lo/st)*st;for(let v=a;v<=hi+st*.01;v+=st){const y=sy(v,lo,hi);if(y<PT-1||y>H-PB+1)continue;h+=`<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="#e3e7ee"/><text x="${PL-6}" y="${y+4}" text-anchor="end" font-size="11" fill="#555">${+v.toFixed(6)}</text>`}return h}
+const niceStep=r=>{const e=Math.pow(10,Math.floor(Math.log10(r||1))),f=r/e;return(f<1.5?1:f<3?2:f<7?5:10)*e};
+const sy=(v,lo,hi)=>H-PB-(v-lo)/(hi-lo||1)*(H-PB-PT);
+const sx=(v,lo,hi)=>PL+(v-lo)/(hi-lo||1)*(W-PL-PR);
+function svg(inner,title,xl,yl){return`<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;background:#fff;border:1px solid #e3e7ee;border-radius:6px;font-family:Segoe UI,Noto Sans Arabic,Tahoma,sans-serif" direction="ltr"><text x="${W/2}" y="12" text-anchor="middle" font-size="13" font-weight="700">${title}</text>${inner}<text x="${W/2}" y="${H-6}" text-anchor="middle" font-size="12">${xl||""}</text><text transform="translate(12 ${H/2}) rotate(-90)" text-anchor="middle" font-size="12">${yl||""}</text><line x1="${PL}" x2="${W-PR}" y1="${H-PB}" y2="${H-PB}" stroke="#333"/><line x1="${PL}" x2="${PL}" y1="${PT}" y2="${H-PB}" stroke="#333"/></svg>`}
+function runChart(a){need(a.y!=null,"اختر المتغير Y");const yi=+a.y,xi=a.x==null?null:+a.x;let s="",t="";
+  if(a.type=="hist"){need(isNum(yi),"المدرج يحتاج متغيرا رقميا");const v=numCol(yi).filter(z=>!isNaN(z)),k=Math.max(5,Math.ceil(Math.log2(v.length)+1)),lo=Math.min(...v),hi=Math.max(...v),w=(hi-lo)/k||1,c=new Array(k).fill(0);v.forEach(z=>c[Math.min(k-1,Math.floor((z-lo)/w))]++);const mx=Math.max(...c);
+    s=axisY(0,mx);c.forEach((n,i)=>{const x0=sx(lo+i*w,lo,hi),x1=sx(lo+(i+1)*w,lo,hi),y=sy(n,0,mx);s+=`<rect x="${x0+1}" y="${y}" width="${x1-x0-2}" height="${H-PB-y}" fill="${pal[0]}" opacity=".85"/>`;if(i%Math.ceil(k/8)==0)s+=`<text x="${x0}" y="${H-PB+14}" font-size="11" text-anchor="middle">${fmt(lo+i*w,2)}</text>`});
+    t=svg(s,"مدرج تكراري: "+nm(yi),nm(yi),"التكرار")}
+  else if(a.type=="box"||a.type=="bar"){need(xi!=null,"اختر متغير المجموعات X");
+    if(a.type=="bar"){const m=new Map();colVals(xi).forEach(v=>m.set(v,(m.get(v)||0)+1));const ks=[...m.keys()].sort((p,q)=>isNum(xi)?num(p)-num(q):String(p).localeCompare(q,"ar")),mx=Math.max(...m.values()),bw=(W-PL-PR)/ks.length;s=axisY(0,mx);
+      ks.forEach((k,i)=>{const y=sy(m.get(k),0,mx);s+=`<rect x="${PL+i*bw+bw*.15}" y="${y}" width="${bw*.7}" height="${H-PB-y}" fill="${pal[i%6]}"/><text x="${PL+i*bw+bw/2}" y="${H-PB+14}" font-size="11" text-anchor="middle">${esc(k)}</text><text x="${PL+i*bw+bw/2}" y="${y-4}" font-size="11" text-anchor="middle">${m.get(k)}</text>`});t=svg(s,"تكرارات: "+nm(xi),nm(xi),"التكرار")}
+    else{need(isNum(yi),"Y يجب أن يكون رقميا");const m=groups(yi,xi),ks=[...m.keys()].sort(),all=[...m.values()].flat(),lo=Math.min(...all),hi=Math.max(...all),bw=(W-PL-PR)/ks.length;s=axisY(lo,hi);
+      ks.forEach((k,i)=>{const g=m.get(k),q1=quant(g,.25),md=quant(g,.5),q3=quant(g,.75),iq=q3-q1,wl=Math.min(...g.filter(z=>z>=q1-1.5*iq)),wh=Math.max(...g.filter(z=>z<=q3+1.5*iq)),cx=PL+i*bw+bw/2,x0=cx-bw*.25,col=pal[i%6];
+        s+=`<line x1="${cx}" x2="${cx}" y1="${sy(wl,lo,hi)}" y2="${sy(wh,lo,hi)}" stroke="#333"/><rect x="${x0}" y="${sy(q3,lo,hi)}" width="${bw*.5}" height="${sy(q1,lo,hi)-sy(q3,lo,hi)}" fill="${col}" opacity=".7" stroke="#333"/><line x1="${x0}" x2="${x0+bw*.5}" y1="${sy(md,lo,hi)}" y2="${sy(md,lo,hi)}" stroke="#000" stroke-width="2.5"/>`;
+        g.filter(z=>z<wl||z>wh).forEach(z=>s+=`<circle cx="${cx}" cy="${sy(z,lo,hi)}" r="3" fill="none" stroke="#333"/>`);s+=`<text x="${cx}" y="${H-PB+14}" font-size="11" text-anchor="middle">${esc(k)}</text>`});t=svg(s,"صندوقي: "+nm(yi)+" حسب "+nm(xi),nm(xi),nm(yi))}}
+  else{need(xi!=null&&isNum(xi)&&isNum(yi),"الانتشار يحتاج متغيرين رقميين");const P=[];rows.forEach(r=>{const p=cv(r,xi),q=cv(r,yi);if(!isNaN(p)&&!isNaN(q))P.push([p,q])});
+    const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),xl=Math.min(...xs),xh=Math.max(...xs),yl=Math.min(...ys),yh=Math.max(...ys),r=pearson(xs,ys),sl=r*sd(ys)/sd(xs),ic=mean(ys)-sl*mean(xs);s=axisY(yl,yh);
+    for(let v=Math.ceil(xl/niceStep((xh-xl)/6))*niceStep((xh-xl)/6);v<=xh;v+=niceStep((xh-xl)/6))s+=`<text x="${sx(v,xl,xh)}" y="${H-PB+14}" font-size="11" text-anchor="middle">${+v.toFixed(6)}</text>`;
+    P.forEach(p=>s+=`<circle cx="${sx(p[0],xl,xh)}" cy="${sy(p[1],yl,yh)}" r="3.5" fill="${pal[0]}" opacity=".7"/>`);
+    s+=`<line x1="${sx(xl,xl,xh)}" y1="${sy(ic+sl*xl,yl,yh)}" x2="${sx(xh,xl,xh)}" y2="${sy(ic+sl*xh,yl,yh)}" stroke="${pal[1]}" stroke-width="2"/>`;
+    t=svg(s,`انتشار: ${nm(yi)} مقابل ${nm(xi)} (r = ${fmt(r,2)})`,nm(xi),nm(yi))}
+  show("رسم بياني",t)}
+/* ============ بيانات وصفية، قيم مفقودة، تسميات ============ */
+let meta={fname:"data",fileLabel:"",weight:"",showLabels:false,warn:[]};
+const SYSMIS=-Number.MAX_VALUE;
+function isMissCell(ci,v){if(v===""||v==null)return true;const c=cols[ci];if(!c||!c.miss)return false;
+  const m=c.miss;if(c.kind==="str")return (m.strs||[]).includes(String(v).trim());
+  const x=num(v);if(isNaN(x))return false;if((m.vals||[]).includes(x))return true;return m.lo!=null&&x>=m.lo&&x<=m.hi}
+const cv=(r,i)=>{const v=r[i];if(v===""||v==null)return NaN;const c=cols[i];if(c&&c.miss&&isMissCell(i,v))return NaN;return num(v)};
+function lab(i,v){const c=cols[i];if(c&&c.vl&&c.vl[String(v).trim()]!=null)return c.vl[String(v).trim()]+" ("+v+")";return String(v)}
+const DATEFMT=new Set([20,22,23,38,39]),TIMEFMT=new Set([21]);
+function sav2iso(v,time){const ms=v*1000-12219379200000,d=new Date(ms);if(isNaN(d))return String(v);const p=n=>String(n).padStart(2,"0");
+  const ds=d.getUTCFullYear()+"-"+p(d.getUTCMonth()+1)+"-"+p(d.getUTCDate());return time?ds+" "+p(d.getUTCHours())+":"+p(d.getUTCMinutes())+":"+p(d.getUTCSeconds()):ds}
+function iso2sav(t){const m=String(t).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);if(!m)return NaN;
+  return (Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0))+12219379200000)/1000}
+function disp(ci,v){const c=cols[ci];if(v===""||v==null||!c)return v??"";
+  if(c.date){const x=num(v);return isNaN(x)?v:(c.date==="time"?sav2iso(x,true).slice(11):sav2iso(x,c.date==="dt"))}
+  if(meta.showLabels&&c.vl&&c.vl[String(v).trim()]!=null)return c.vl[String(v).trim()];return v}
+function parseCell(c,t){t=t.trim();if(!c)return t;
+  if(c.date&&t!==""){if(isNaN(num(t))){const x=iso2sav(t);if(!isNaN(x))return String(x)}return t}
+  if(meta.showLabels&&c.vl){for(const k in c.vl)if(c.vl[k]===t)return k}return t}
+/* ============ Excel (.xlsx) ============ */
+async function inflateRaw(u8){const s=new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"));return new Uint8Array(await new Response(s).arrayBuffer())}
+async function unzip(buf){const u8=new Uint8Array(buf),dv=new DataView(buf);let e=u8.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error("ملف Excel غير صالح (ليس xlsx). ملفات xls القديمة: احفظها من Excel بصيغة xlsx أو CSV.");
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const F={};
+  for(let i=0;i<n;i++){const method=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    F[new TextDecoder().decode(u8.subarray(p+46,p+46+nl))]={method,csz,lo};p+=46+nl+el+cl}
+  return async name=>{const f=F[name];if(!f)return null;const nl=dv.getUint16(f.lo+26,true),el=dv.getUint16(f.lo+28,true),s=f.lo+30+nl+el,raw=u8.subarray(s,s+f.csz);
+    const d=f.method===0?raw:await inflateRaw(raw);return new TextDecoder().decode(d)}}
+const xml=s=>new DOMParser().parseFromString(s,"application/xml");
+function colIdx(ref){let n=0;for(const ch of ref.replace(/\d/g,""))n=n*26+ch.charCodeAt(0)-64;return n-1}
+function xlDate(v){const d=new Date(Math.round((v-25569)*86400000)),p=n=>String(n).padStart(2,"0");let s=d.getUTCFullYear()+"-"+p(d.getUTCMonth()+1)+"-"+p(d.getUTCDate());
+  if(v%1)s+=" "+p(d.getUTCHours())+":"+p(d.getUTCMinutes());return s}
+async function readXlsx(buf){const get=await unzip(buf);
+  const wb=xml(await get("xl/workbook.xml")),rels=xml(await get("xl/_rels/workbook.xml.rels")),rmap={};
+  [...rels.getElementsByTagName("Relationship")].forEach(r=>rmap[r.getAttribute("Id")]=r.getAttribute("Target"));
+  const sheets=[...wb.getElementsByTagName("sheet")].map(s=>({name:s.getAttribute("name"),path:(t=>t.startsWith("/")?t.slice(1):"xl/"+t)(rmap[s.getAttribute("r:id")]||"")}));
+  if(!sheets.length)throw new Error("لا توجد أوراق في الملف");
+  const ss=[],sx=await get("xl/sharedStrings.xml");if(sx)[...xml(sx).getElementsByTagName("si")].forEach(si=>ss.push([...si.getElementsByTagName("t")].filter(t=>!t.parentNode.nodeName.match(/rPh/)).map(t=>t.textContent).join("")));
+  const dateXf=new Set(),st=await get("xl/styles.xml");
+  if(st){const sd=xml(st),cust={};[...sd.getElementsByTagName("numFmt")].forEach(f=>cust[f.getAttribute("numFmtId")]=f.getAttribute("formatCode"));
+    const xfs=sd.getElementsByTagName("cellXfs")[0];if(xfs)[...xfs.getElementsByTagName("xf")].forEach((x,i)=>{const id=+x.getAttribute("numFmtId");
+      const isD=(id>=14&&id<=22)||(id>=45&&id<=47)||(cust[id]&&/[dmyh]/i.test(cust[id].replace(/"[^"]*"|\[[^\]]*\]|\\./g,""))&&!/General/i.test(cust[id]));if(isD)dateXf.add(i)})}
+  let pick=null;
+  for(const s of sheets){const t=await get(s.path);if(!t)continue;const d=xml(t),rs=[];
+    for(const row of d.getElementsByTagName("row")){const arr=[];
+      for(const c of row.getElementsByTagName("c")){const ref=c.getAttribute("r"),t=c.getAttribute("t"),sI=c.getAttribute("s"),vEl=c.getElementsByTagName("v")[0];let val="";
+        if(t==="s")val=ss[+vEl.textContent]??"";else if(t==="inlineStr")val=[...c.getElementsByTagName("t")].map(x=>x.textContent).join("");
+        else if(t==="b")val=vEl?(vEl.textContent==="1"?"1":"0"):"";else if(t==="e")val="";else if(vEl){val=vEl.textContent;if(t!=="str"&&sI!=null&&dateXf.has(+sI)&&!isNaN(+val))val=xlDate(+val)}
+        const ci=ref?colIdx(ref):arr.length;while(arr.length<ci)arr.push("");arr[ci]=val}
+      const ri=+row.getAttribute("r")-1;while(rs.length<ri)rs.push([]);rs.push(arr)}
+    if(rs.some(r=>r.some(x=>x!==""))){pick={s,rs};break}}
+  if(!pick)throw new Error("الورقة فارغة");
+  const rs=pick.rs.filter(r=>r.some(x=>x!==""));const w=Math.max(...rs.map(r=>r.length));
+  return{sheet:pick.s.name,sheets:sheets.length,table:rs.map(r=>Array.from({length:w},(_,i)=>String(r[i]??"").trim()))}}
+function tableToData(t,fname){const names=[],seen=new Set();
+  t[0].forEach((n,i)=>{let b=(n||"VAR"+(i+1)).trim(),k=b,j=2;while(seen.has(k))k=b+"_"+j++;seen.add(k);names.push(k)});
+  cols=names.map(n=>({name:n}));rows=t.slice(1).map(r=>cols.map((_,i)=>r[i]??""));meta={fname,fileLabel:"",weight:"",showLabels:false,warn:[]};cols.forEach((c,i)=>{c.kind=isNum(i)?"num":"str"});render()}
+/* ============ SPSS .sav : قراءة ============ */
+const CP={65001:"utf-8",1252:"windows-1252",1256:"windows-1256",1250:"windows-1250",1251:"windows-1251",1253:"windows-1253",1254:"windows-1254",1255:"windows-1255",1257:"windows-1257",1258:"windows-1258",874:"windows-874",932:"shift_jis",936:"gbk",949:"euc-kr",950:"big5",28591:"iso-8859-1",28592:"iso-8859-2",28595:"iso-8859-5",28596:"iso-8859-6",28597:"iso-8859-7",28598:"iso-8859-8",28599:"iso-8859-9",28605:"iso-8859-15",20127:"ascii",65000:"utf-7"};
+async function inflateZ(u8){const s=new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate"));return new Uint8Array(await new Response(s).arrayBuffer())}
+async function readSav(buf){
+  const u8=new Uint8Array(buf);let dv=new DataView(buf);const magic=String.fromCharCode(...u8.subarray(0,4));
+  if(magic!=="$FL2"&&magic!=="$FL3")throw new Error("هذا ليس ملف SPSS (.sav). الملفات القديمة بصيغة .por غير مدعومة: صدّرها من SPSS بصيغة .sav أو Excel.");
+  let le=true;if(![2,3].includes(dv.getInt32(64,true)))le=false;
+  const I32=o=>dv.getInt32(o,le),F64=o=>dv.getFloat64(o,le);
+  if(![2,3].includes(I32(64)))throw new Error("ترويسة الملف غير مفهومة");
+  const casesize=I32(68),compression=I32(72),weightIdx=I32(76);let ncases=I32(80);const bias=F64(84);
+  if(magic==="$FL3"&&compression!==2)throw new Error("ملف zsav غير سليم");
+  let dec=new TextDecoder("windows-1252");const D=(a,b)=>dec.decode(u8.subarray(a,b));
+  const warn=[];let pos=176;const phys=[],vlabs=[],long={},vls={},disp11=[],lsvl=[];let codepage=null;
+  const fileLabelRaw=u8.subarray(109,173);
+  while(true){if(pos+4>u8.length)throw new Error("الملف مبتور");const rec=I32(pos);pos+=4;
+    if(rec===2){const t=I32(pos),hl=I32(pos+4),nm=I32(pos+8),pf=I32(pos+12),wf=I32(pos+16);const nameRaw=u8.subarray(pos+20,pos+28);pos+=28;let label=new Uint8Array(0);
+      if(hl){const L=I32(pos);pos+=4;label=u8.subarray(pos,pos+L);pos+=Math.ceil(L/4)*4}
+      const mraw=[];const nmv=Math.abs(nm);for(let k=0;k<nmv;k++){mraw.push(u8.slice(pos,pos+8));pos+=8}
+      phys.push({t,pf,wf,nm,nameRaw,labelRaw:label,mraw})}
+    else if(rec===3){const n=I32(pos);pos+=4;const ls=[];for(let k=0;k<n;k++){const val=u8.slice(pos,pos+8);const L=u8[pos+8];const lr=u8.slice(pos+9,pos+9+L);pos+=8+Math.ceil((L+1)/8)*8;ls.push({val,lr})}
+      if(I32(pos)!==4)throw new Error("سجل تسميات القيم غير سليم");const nv=I32(pos+4);pos+=8;const idx=[];for(let k=0;k<nv;k++){idx.push(I32(pos));pos+=4}vlabs.push({ls,idx})}
+    else if(rec===6){const n=I32(pos);pos+=4+n*80}
+    else if(rec===7){const sub=I32(pos),size=I32(pos+4),cnt=I32(pos+8);pos+=12;const s0=pos,len=size*cnt;pos+=len;
+      if(sub===3)codepage=I32(s0+28);else if(sub===11){for(let k=0;k+2<cnt;k+=3)disp11.push([I32(s0+k*4),I32(s0+k*4+4),I32(s0+k*4+8)])}
+      else if(sub===13){long.raw=u8.slice(s0,s0+len)}else if(sub===14){vls.raw=u8.slice(s0,s0+len)}else if(sub===21){lsvl.push({s0,len})}
+      else if(sub===22||sub===16||sub===17||sub===18||sub===19||sub===20){if(sub===22)warn.push("قيم مفقودة للنصوص الطويلة (>8 حروف) لم تُقرأ.")}}
+    else if(rec===999){pos+=4;break}
+    else throw new Error("سجل غير معروف في الملف ("+rec+")")}
+  if(codepage&&CP[codepage])dec=new TextDecoder(CP[codepage]);else if(codepage&&codepage!==2)warn.push("ترميز الملف ("+codepage+") غير معروف، استُعمل Windows-1252 وقد تظهر رموز خاطئة.");
+  else if(!codepage)warn.push("ترميز الملف غير محدد.");
+  const T=a=>dec.decode(a).replace(/\0+$/,"").replace(/\s+$/,"");
+  const longMap={};if(long.raw)T(long.raw).split("\t").forEach(p=>{const i=p.indexOf("=");if(i>0)longMap[p.slice(0,i).trim().toUpperCase()]=p.slice(i+1)});
+  const vlsMap={};if(vls.raw)dec.decode(vls.raw).split("\t").forEach(p=>{p=p.replace(/\0/g,"");const i=p.indexOf("=");if(i>0)vlsMap[p.slice(0,i).trim().toUpperCase()]=+p.slice(i+1)});
+  /* بناء المتغيرات المنطقية */
+  const vars=[],physToVar=[];let i=0,vi=0;
+  while(i<phys.length){const p=phys[i];if(p.t===-1){i++;continue}
+    const sn=T(p.nameRaw).toUpperCase();let width=p.t===0?0:p.t,slots,segs=null;
+    const v={sn,name:longMap[sn]||T(p.nameRaw),label:T(p.labelRaw),pf:p.pf,wf:p.wf,kind:p.t===0?"num":"str",width,p,startPhys:i};
+    const nsl=w=>Math.ceil(w/8);
+    if(p.t>0&&vlsMap[sn]){const W=vlsMap[sn],ns=Math.ceil(W/252);segs=[];v.width=W;let j=i;
+      for(let s=0;s<ns;s++){const q=phys[j];segs.push({w:q.t,phys:j});j++;while(j<phys.length&&phys[j].t===-1)j++;}
+      for(let k=i;k<j;k++)physToVar[k]=vi;v.segs=segs;i=j}
+    else{let j=i+1;while(j<phys.length&&phys[j].t===-1)j++;for(let k=i;k<j;k++)physToVar[k]=vi;v.nslots=j-i;i=j}
+    vars.push(v);vi++}
+  /* بيانات العرض */
+  const ncPhys=[];phys.forEach((q,ix)=>{if(q.t!==-1)ncPhys.push(ix)});
+  vars.forEach((v,k)=>{const d=disp11[ncPhys.indexOf(v.startPhys)];if(d){v.measure=d[0];v.dw=d[1];v.align=d[2]}});
+  /* بيانات الحالات */
+  let dataU8;
+  if(magic==="$FL3"){ // zsav
+    const zh=dv.getBigInt64(pos,le),zt=dv.getBigInt64(pos+8,le),zl=dv.getBigInt64(pos+16,le);const trailer=Number(zt),nb=dv.getInt32(trailer+20,le);
+    const parts=[];let tot=0;for(let b=0;b<nb;b++){const o=trailer+24+b*24;const cofs=Number(dv.getBigInt64(o+8,le)),csz=dv.getInt32(o+20,le);const d=await inflateZ(u8.subarray(cofs,cofs+csz));parts.push(d);tot+=d.length}
+    dataU8=new Uint8Array(tot);let o=0;for(const d of parts){dataU8.set(d,o);o+=d.length}}
+  else dataU8=u8.subarray(pos);
+  let slots; // Uint8Array of 8-byte slots
+  if(compression===0||magic==="$FL3"&&false){slots=dataU8}
+  else{let cap=Math.max(1024,(ncases>0?ncases*casesize*8:dataU8.length*4));let out=new Uint8Array(cap),oo=0;const odv=()=>new DataView(out.buffer);
+    const ensure=n=>{if(oo+n>out.length){const o2=new Uint8Array(Math.max(out.length*2,oo+n));o2.set(out);out=o2}};
+    let p=0,done=false;const sysb=new Uint8Array(8);new DataView(sysb.buffer).setFloat64(0,SYSMIS,le);
+    while(!done&&p+8<=dataU8.length){const ctl=dataU8.subarray(p,p+8);p+=8;
+      for(let k=0;k<8;k++){const c=ctl[k];if(c===0)continue;if(c===252){done=true;break}
+        ensure(8);if(c===253){if(p+8>dataU8.length){done=true;break}out.set(dataU8.subarray(p,p+8),oo);p+=8;oo+=8}
+        else if(c===254){out.fill(32,oo,oo+8);oo+=8}else if(c===255){out.set(sysb,oo);oo+=8}
+        else{new DataView(out.buffer).setFloat64(oo,c-bias,le);oo+=8}}}
+    slots=out.subarray(0,oo)}
+  const total=Math.floor(slots.length/8/casesize);if(ncases<0||ncases>total)ncases=total;
+  if(ncases<total&&ncases>0)warn.push("عدد الحالات في الترويسة أقل من الفعلي.");
+  const sdv=new DataView(slots.buffer,slots.byteOffset,slots.byteLength);
+  const physOffsets=[];{let o=0;phys.forEach(p=>{physOffsets.push(o);o++})}
+  const cellNum=o=>{const x=sdv.getFloat64(o,le);return x<=SYSMIS?"":String(x)};
+  const rowsOut=[];
+  for(let r=0;r<ncases;r++){const base=r*casesize*8,row=[];
+    for(const v of vars){
+      if(v.kind==="num"){row.push(cellNum(base+physOffsets[v.startPhys]*8))}
+      else if(v.segs){let bytes=[];v.segs.forEach((sg,k)=>{const o=base+physOffsets[sg.phys]*8;const take=k<v.segs.length-1?255:sg.w;bytes.push(slots.subarray(o,o+take))});
+        const tl=bytes.reduce((a,b)=>a+b.length,0),all=new Uint8Array(tl);let q=0;bytes.forEach(b=>{all.set(b,q);q+=b.length});row.push(dec.decode(all).replace(/[\0\s]+$/,""))}
+      else{const o=base+physOffsets[v.startPhys]*8;row.push(dec.decode(slots.subarray(o,o+v.width)).replace(/[\0\s]+$/,""))}}
+    rowsOut.push(row)}
+  /* التسميات والقيم المفقودة */
+  const cols2=vars.map(v=>{const c={name:v.name,label:v.label,kind:v.kind,width:v.width,measure:v.measure||(v.kind==="num"?3:1),pf:v.pf,wf:v.wf};
+    const ft=(v.pf>>16)&255;if(v.kind==="num"){if(DATEFMT.has(ft))c.date=ft===22?"dt":"d";else if(TIMEFMT.has(ft))c.date="time";c.dec=v.pf&255}
+    const p=v.p,mr=p.mraw;if(p.nm!==0){const m={};const dn=a=>{const x=new DataView(a.buffer).getFloat64(0,le);return x<=SYSMIS?-Infinity:(x>=Number.MAX_VALUE?Infinity:x)};
+      if(v.kind==="num"){m.vals=[];if(p.nm>0)mr.forEach(a=>m.vals.push(dn(a)));else if(p.nm===-2){m.lo=dn(mr[0]);m.hi=dn(mr[1])}else if(p.nm===-3){m.lo=dn(mr[0]);m.hi=dn(mr[1]);m.vals.push(dn(mr[2]))}}
+      else{m.strs=mr.map(a=>dec.decode(a).replace(/\s+$/,""));}c.miss=m}
+    return c});
+  vlabs.forEach(g=>{const vset=new Set(g.idx.map(x=>physToVar[x-1]).filter(x=>x!=null));vset.forEach(k=>{const c=cols2[k];if(!c)return;c.vl=c.vl||{};
+    g.ls.forEach(l=>{let key;if(c.kind==="num")key=String(+new DataView(l.val.buffer).getFloat64(0,le).toPrecision(15));else key=dec.decode(l.val).replace(/\s+$/,"");c.vl[key]=T(l.lr)})})});
+  lsvl.forEach(({s0,len})=>{let o=s0;const end=s0+len;while(o<end){const nl=I32(o);o+=4;const name=dec.decode(u8.subarray(o,o+nl));o+=nl;o+=4;const n=I32(o);o+=4;
+    const k=vars.findIndex(v=>v.sn===name.toUpperCase()||v.name===name);const c=cols2[k];if(c)c.vl=c.vl||{};
+    for(let q=0;q<n;q++){const vl=I32(o);o+=4;const val=dec.decode(u8.subarray(o,o+vl)).replace(/\s+$/,"");o+=vl;const ll=I32(o);o+=4;const lb=dec.decode(u8.subarray(o,o+ll));o+=ll;if(c)c.vl[val]=lb}}});
+  const wv=weightIdx>0?vars[physToVar[weightIdx-1]]:null;
+  return{cols:cols2,rows:rowsOut,meta:{fileLabel:T(fileLabelRaw),weight:wv?wv.name:"",codepage,warn,compressed:compression!==0,ncases}}}
+
+/* ============ SPSS .sav : كتابة ============ */
+function utf8(s){return new TextEncoder().encode(s)}
+function sanitizeName(n,used){let s=String(n).trim().replace(/[\s\-\/\\()]+/g,"_").replace(/[^\p{L}\p{N}_.@#$]/gu,"");if(!s||!/^[\p{L}@#$]/u.test(s))s="V_"+s;
+  while(utf8(s).length>64)s=s.slice(0,-1);let k=s,j=2;while(used.has(k.toLowerCase())){const suf="_"+j++;k=s;while(utf8(k+suf).length>64)k=k.slice(0,-1);k+=suf}used.add(k.toLowerCase());return k}
+function buildSav(){
+  const data=rows.filter(r=>r.some(x=>x!==""&&x!=null)),warn=[],used=new Set(),nvar=cols.length;
+  const V=cols.map((c,i)=>{const isStr=c.kind==="str"||(c.kind!=="num"&&!isNum(i));const v={c,i,str:isStr,name:sanitizeName(c.name,used)};if(v.name!==c.name)warn.push(`تغيير اسم المتغير "${c.name}" إلى "${v.name}" (قيود SPSS على الأسماء)`);
+    if(isStr){let w=Math.max(c.width||0,1);data.forEach(r=>{w=Math.max(w,utf8(String(r[i]??"")).length)});if(w>32767){warn.push(`المتغير "${v.name}" فيه نص أطول من 32767 بايت: سيُقتطع`);w=32767}v.w=w}
+    return v});
+  const sn=[],usedSn=new Set();V.forEach((v,k)=>{let s=v.name.toUpperCase();if(!/^[A-Z@#$][A-Z0-9_.@#$]{0,7}$/.test(s)||usedSn.has(s)){s="V"+String(k+1).padStart(6,"0")}usedSn.add(s);sn.push(s)});
+  const recs=[];const push=a=>recs.push(a);const i32=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,n,true);return b};
+  const f64=n=>{const b=new Uint8Array(8);new DataView(b.buffer).setFloat64(0,n,true);return b};
+  const pad=(a,n,ch=32)=>{const b=new Uint8Array(n).fill(ch);b.set(a.subarray(0,n));return b};
+  let slotsN=0;const physIdx=[];
+  V.forEach((v,k)=>{physIdx.push(slotsN+1);if(v.str&&v.w>255){const n=Math.ceil(v.w/252);v.segs=[];for(let q=0;q<n;q++)v.segs.push(q<n-1?255:v.w-252*(n-1));v.nslots=v.segs.reduce((a,w)=>a+Math.ceil(w/8),0)}else v.nslots=v.str?Math.ceil(v.w/8):1;slotsN+=v.nslots});
+  /* ترويسة */
+  const head=new Uint8Array(176).fill(32);const hdv=new DataView(head.buffer);head.set(utf8("$FL2"),0);head.set(utf8("@(#) SPSS DATA FILE - Ihsai 0.2").subarray(0,60),4);
+  hdv.setInt32(64,2,true);hdv.setInt32(68,slotsN,true);hdv.setInt32(72,0,true);
+  const wi=meta.weight?V.findIndex(v=>v.name===meta.weight||v.c.name===meta.weight):-1;hdv.setInt32(76,wi>=0&&!V[wi].str?physIdx[wi]:0,true);hdv.setInt32(80,data.length,true);hdv.setFloat64(84,100,true);
+  const now=new Date(),p2=n=>String(n).padStart(2,"0"),mon=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][now.getMonth()];
+  head.set(utf8(p2(now.getDate())+" "+mon+" "+String(now.getFullYear()).slice(2)),92);head.set(utf8(p2(now.getHours())+":"+p2(now.getMinutes())+":"+p2(now.getSeconds())),101);
+  head.set(pad(utf8(meta.fileLabel||"").subarray(0,60),64),109);push(head);
+  /* متغيرات */
+  const LOWEST=(()=>{const b=new Uint8Array(8);new DataView(b.buffer).setBigUint64(0,0xFFEFFFFFFFFFFFFEn,true);return b})();
+  V.forEach((v,k)=>{const c=v.c;const lb=c.label?utf8(c.label).subarray(0,255):null;
+    let nm=0,mv=[];const m=c.miss;
+    if(m){if(v.str){const s=(m.strs||[]).filter(x=>utf8(x).length<=8).slice(0,3);nm=s.length;mv=s.map(x=>pad(utf8(x),8))}
+      else{const dn=x=>x===-Infinity?LOWEST:(x===Infinity?f64(Number.MAX_VALUE):f64(x));const vals=(m.vals||[]).filter(x=>isFinite(x)).slice(0,3);
+        if(m.lo!=null){if(vals.length){nm=-3;mv=[dn(m.lo),dn(m.hi),dn(vals[0])]}else{nm=-2;mv=[dn(m.lo),dn(m.hi)]}}else{nm=vals.length;mv=vals.map(dn)}}}
+    let pf,wf;if(v.str){pf=wf=(1<<16)|(Math.min(v.w,255)<<8)}
+    else{let d=c.dec;if(d==null){d=0;data.forEach(r=>{const x=r[v.i];if(x!==""&&!isNaN(num(x))){const q=String(x).split(".")[1];if(q)d=Math.max(d,Math.min(q.replace(/e.*/i,"").length,10))}})}
+      const ft=c.date==="d"?20:c.date==="dt"?22:c.date==="time"?21:5;const w=ft===20?11:ft===22?20:ft===21?8:Math.max(8,d+8);const dd=ft===5?d:0;pf=wf=(ft<<16)|(w<<8)|dd}
+    const sgs=v.segs||[v.str?v.w:0];
+    sgs.forEach((sw,si)=>{const first=si===0;const spf=first?(v.segs?((1<<16)|(255<<8)):pf):((1<<16)|(Math.min(sw,255)<<8));const swf=first?spf:spf;
+      push(i32(2));push(i32(sw));push(i32(first&&lb?1:0));push(i32(first?nm:0));push(i32(spf));push(i32(swf));push(pad(utf8(first?sn[k]:("Z"+String(k).slice(-3)+"S"+si).slice(0,8)),8));
+      if(first&&lb){push(i32(lb.length));push(pad(lb,Math.ceil(lb.length/4)*4,32))}
+      if(first)mv.forEach(push);
+      const ns=v.str?Math.ceil(sw/8):1;for(let q=1;q<ns;q++){push(i32(2));push(i32(-1));push(i32(0));push(i32(0));push(i32(0));push(i32(0));push(pad(utf8(""),8))}})});
+  /* تسميات القيم */
+  const lsList=[];
+  V.forEach((v,k)=>{const vl=v.c.vl;if(!vl||!Object.keys(vl).length)return;
+    if(v.str&&v.w>8){lsList.push({v,k});return}
+    const ents=Object.entries(vl).filter(([key])=>v.str||!isNaN(num(key)));if(!ents.length)return;
+    push(i32(3));push(i32(ents.length));ents.forEach(([key,l])=>{push(v.str?pad(utf8(key),8):f64(num(key)));const lb=utf8(l).subarray(0,120);const tot=Math.ceil((lb.length+1)/8)*8;const b=new Uint8Array(tot).fill(32);b[0]=lb.length;b.set(lb,1);push(b)});
+    push(i32(4));push(i32(1));push(i32(physIdx[k]))});
+  /* سجلات 7 */
+  const rec7=(sub,size,count,body)=>{push(i32(7));push(i32(sub));push(i32(size));push(i32(count));push(body)};
+  {const b=new Uint8Array(32);const d=new DataView(b.buffer);[20,0,0,-1,1,1,2,65001].forEach((x,i)=>d.setInt32(i*4,x,true));rec7(3,4,8,b)}
+  {const b=new Uint8Array(24);const d=new DataView(b.buffer);d.setFloat64(0,SYSMIS,true);d.setFloat64(8,Number.MAX_VALUE,true);d.setBigUint64(16,0xFFEFFFFFFFFFFFFEn,true);rec7(4,8,3,b)}
+  {const E=[];V.forEach(v=>{const n=v.segs?v.segs.length:1;for(let q=0;q<n;q++)E.push([v.c.measure||(v.str?1:3),v.str?Math.min(v.w,32):Math.max(8,v.c.dw||8),v.str?0:(v.c.align!=null?v.c.align:3)])});const b=new Uint8Array(E.length*12);const d=new DataView(b.buffer);E.forEach((e,k)=>e.forEach((x,q)=>d.setInt32(k*12+q*4,x,true)));rec7(11,4,E.length*3,b)}
+  {const t=V.map((v,k)=>sn[k]+"="+v.name).join("\t");const b=utf8(t);rec7(13,1,b.length,b)}
+  {const vl=V.map((v,k)=>v.segs?sn[k]+"="+v.w+"\0\t":"").join("");if(vl){const b=utf8(vl);rec7(14,1,b.length,b)}}
+  if(lsList.length){const parts=[];lsList.forEach(({v,k})=>{const nb=utf8(v.name);const ents=Object.entries(v.c.vl);const chunks=[i32(nb.length),nb,i32(v.w),i32(ents.length)];
+      ents.forEach(([key,l])=>{const kb=pad(utf8(key),v.w),lb=utf8(l);chunks.push(i32(v.w),kb,i32(lb.length),lb)});parts.push(...chunks)});
+    const tl=parts.reduce((a,b)=>a+b.length,0),b=new Uint8Array(tl);let q=0;parts.forEach(x=>{b.set(x,q);q+=x.length});rec7(21,1,tl,b)}
+  push(i32(999));push(i32(0));
+  /* بيانات */
+  data.forEach(r=>{V.forEach(v=>{const x=r[v.i]??"";if(v.str){const b=utf8(String(x)).subarray(0,v.w);if(v.segs){let o=0;v.segs.forEach((sw,si)=>{const take=si<v.segs.length-1?255:sw;push(pad(b.subarray(o,o+take),Math.ceil(sw/8)*8));o+=take})}else push(pad(b,v.nslots*8))}
+      else{const n=x===""?NaN:num(x);if(x!==""&&isNaN(n))warn.push(`قيمة غير رقمية "${x}" في المتغير الرقمي "${v.name}" حُفظت كقيمة مفقودة`);push(f64(isNaN(n)?SYSMIS:n))}})});
+  const tl=recs.reduce((a,b)=>a+b.length,0),out=new Uint8Array(tl);let q=0;recs.forEach(b=>{out.set(b,q);q+=b.length});
+  return{bytes:out,warn:[...new Set(warn)].slice(0,12)}}
+
+/* ============ فتح وحفظ الملفات ============ */
+async function handleFile(f){const n=f.name,ext=n.split(".").pop().toLowerCase(),base=n.replace(/\.[^.]+$/,"");
+  try{
+    if(ext==="xlsx"||ext==="xlsm"){const r=await readXlsx(await f.arrayBuffer());tableToData(r.table,base);
+      show("تم فتح ملف Excel",`<p>الورقة: <b>${esc(r.sheet)}</b>${r.sheets>1?` (الملف فيه ${r.sheets} أوراق، فُتحت أول ورقة فيها بيانات)`:""}. ${rows.length} حالة و ${cols.length} متغير. الصف الأول اعتُبر أسماء المتغيرات. التواريخ تُقرأ كنص بصيغة YYYY-MM-DD.</p>`)}
+    else if(ext==="xls")throw new Error("صيغة xls القديمة غير مدعومة. افتحه في Excel واحفظه كـ xlsx أو CSV.");
+    else if(ext==="sav"||ext==="zsav"){const r=await readSav(await f.arrayBuffer());cols=r.cols;rows=r.rows;meta={fname:base,fileLabel:r.meta.fileLabel,weight:r.meta.weight,showLabels:false,warn:r.meta.warn};render();
+      const nl=cols.filter(c=>c.vl).length,nm=cols.filter(c=>c.miss).length,ns=cols.filter(c=>c.kind==="str").length;
+      show("تم فتح ملف SPSS",`<p>${rows.length} حالة و ${cols.length} متغير (${ns} نصي). ${nl} متغير بتسميات قيم، ${nm} بقيم مفقودة معرّفة.${r.meta.weight?` متغير الوزن: ${esc(r.meta.weight)} (محفوظ لكن لا يُطبَّق في التحاليل).`:""}</p>`+(r.meta.warn.length?`<p class="note">ملاحظات: ${r.meta.warn.map(esc).join("؛ ")}</p>`:"")+`<p class="note">زر «المتغيرات» لعرض وتعديل التسميات والقيم المفقودة، وزر «عرض التسميات» لإظهار تسميات القيم في الجدول.</p>`)}
+    else{loadCSV(new TextDecoder("utf-8").decode(await f.arrayBuffer()));meta.fname=base}
+  }catch(e){show("تعذّر فتح الملف",`<p>${esc(e.message)}</p>`)}}
+$("fi").onchange=e=>{const f=e.target.files[0];if(f)handleFile(f);e.target.value=""};
+function download(bytes,name,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type}));a.download=name;a.click()}
+function saveSav(){try{const r=buildSav();download(r.bytes,(meta.fname||"data")+".sav","application/octet-stream");
+  show("تم حفظ ملف SPSS",`<p>${esc((meta.fname||"data")+".sav")} (${(r.bytes.length/1024).toFixed(1)} KB) غير مضغوط، ترميز UTF-8.</p>`+(r.warn.length?`<p class="note">تنبيهات: ${r.warn.map(esc).join("؛ ")}</p>`:""))}catch(e){show("خطأ في الحفظ",`<p>${esc(e.message)}</p>`)}}
+function toggleLabels(){meta.showLabels=!meta.showLabels;render();$("tl").textContent=meta.showLabels?"عرض القيم":"عرض التسميات"}
+/* ============ نافذة المتغيرات ============ */
+const MEAS={1:"اسمي",2:"ترتيبي",3:"كمّي"};
+function vlToText(vl){return vl?Object.entries(vl).map(([k,v])=>k+"="+v).join(" ; "):""}
+function textToVl(t){const o={};t.split(/\s*;\s*|\n/).forEach(p=>{const i=p.indexOf("=");if(i>0){const k=p.slice(0,i).trim(),v=p.slice(i+1).trim();if(k&&v)o[k]=v}});return Object.keys(o).length?o:undefined}
+function missToText(c){const m=c.miss;if(!m)return"";const a=[];if(c.kind==="str")return(m.strs||[]).join(" ; ");(m.vals||[]).forEach(x=>a.push(x));if(m.lo!=null)a.push((m.lo===-Infinity?"LOW":m.lo)+"-"+(m.hi===Infinity?"HIGH":m.hi));return a.join(" ; ")}
+function textToMiss(t,c){t=t.trim();if(!t)return undefined;const parts=t.split(/\s*;\s*/).filter(Boolean);if(c.kind==="str")return{strs:parts};
+  const m={vals:[]};parts.forEach(p=>{const r=p.match(/^(LOW|[-+]?[\d.]+)\s*-\s*(HIGH|[-+]?[\d.]+)$/i);if(r){m.lo=/low/i.test(r[1])?-Infinity:+r[1];m.hi=/high/i.test(r[2])?Infinity:+r[2]}else if(!isNaN(num(p)))m.vals.push(num(p))});
+  if(m.vals.length>3-(m.lo!=null?1:0))m.vals=m.vals.slice(0,3-(m.lo!=null?1:0));return m}
+function varsDlg(){let h=`<h3>المتغيرات</h3><div style="overflow:auto;max-height:60vh"><table class="res" style="min-width:100%"><tr><th>#</th><th>الاسم</th><th>النوع</th><th>التسمية</th><th>القياس</th><th>تسميات القيم (1=ذكر ; 2=أنثى)</th><th>قيم مفقودة (99 ; 90-98)</th></tr>`;
+  cols.forEach((c,i)=>{const k=c.kind==="str"||(c.kind!=="num"&&!isNum(i))?"str":"num";h+=`<tr><td>${i+1}</td><td><input type="text" id="vn${i}" value="${esc(c.name)}"></td><td>${k==="str"?"نصي":(c.date?"تاريخ":"رقمي")}</td><td><input type="text" id="vl${i}" value="${esc(c.label||"")}"></td><td><select id="vm${i}">${[1,2,3].map(m=>`<option value="${m}" ${(c.measure||(k==="str"?1:3))===m?"selected":""}>${MEAS[m]}</option>`).join("")}</select></td><td><input type="text" id="vv${i}" value="${esc(vlToText(c.vl))}"></td><td><input type="text" id="vx${i}" value="${esc(missToText(c))}"></td></tr>`});
+  h+=`</table></div><div class="row"><button class="pri" onclick="applyVars()">حفظ التغييرات</button><button onclick="closeD()">إغلاق</button></div>`;
+  $("box").style.width="min(1100px,96vw)";$("box").innerHTML=h;$("dlg").classList.add("on")}
+function applyVars(){const seen=new Set();for(let i=0;i<cols.length;i++){const n=$("vn"+i).value.trim();if(!n)return alert("اسم المتغير رقم "+(i+1)+" فارغ");if(seen.has(n.toLowerCase()))return alert("اسم مكرر: "+n);seen.add(n.toLowerCase())}
+  cols.forEach((c,i)=>{if(!c.kind)c.kind=isNum(i)?"num":"str";const old=c.name;c.name=$("vn"+i).value.trim();if(meta.weight===old)meta.weight=c.name;c.label=$("vl"+i).value.trim()||undefined;c.measure=+$("vm"+i).value;c.vl=textToVl($("vv"+i).value);c.miss=textToMiss($("vx"+i).value,c)});
+  closeD();$("box").style.width="";render()}
+/* ============ اختبارات لا معلمية ============ */
+function tieSum(a){const m=new Map();a.forEach(v=>m.set(v,(m.get(v)||0)+1));let s=0;m.forEach(t=>s+=t*t*t-t);return s}
+function runMW(a){need(a.y!=null&&a.g!=null,"اختر المتغير التابع ومتغير التجميع");const m=groups(+a.y,+a.g);need(m.size==2,`متغير التجميع فيه ${m.size} قيمة، والمطلوب قيمتان`);
+  const [k1,k2]=[...m.keys()],x1=m.get(k1),x2=m.get(k2),n1=x1.length,n2=x2.length,N=n1+n2,all=x1.concat(x2),rk=ranks(all),R1=sum(rk.slice(0,n1)),R2=sum(rk.slice(n1)),U1=R1-n1*(n1+1)/2,U2=n1*n2-U1,U=Math.min(U1,U2);
+  const mu=n1*n2/2,sg=Math.sqrt(n1*n2/12*((N+1)-tieSum(all)/(N*(N-1)))),z=(Math.abs(Math.max(U1,U2)-mu)-0.5)/sg,p=pNormTwo(z);
+  show("اختبار مان-ويتني (U)",tbl(["المجموعة","N","متوسط الرتب","مجموع الرتب","الوسيط"],[[lab(+a.g,k1),n1,fmt(R1/n1,2),fmt(R1,1),fmt(quant(x1,.5))],[lab(+a.g,k2),n2,fmt(R2/n2,2),fmt(R2,1),fmt(quant(x2,.5))]])+tbl(["U","Z","p (ثنائي الطرف)"],[[fmt(U,1),fmt(-z),fp(p)]])+`<p class="note">تقريب طبيعي مع تصحيح الاستمرارية وتصحيح التعادل.</p>`)}
+function runKW(a){need(a.y!=null&&a.g!=null,"اختر المتغير التابع والعامل");const m=groups(+a.y,+a.g);need(m.size>=2,"مجموعتان على الأقل");const keys=[...m.keys()],gs=keys.map(k=>m.get(k)),all=gs.flat(),N=all.length,rk=ranks(all);let o=0,H=0;
+  const rows2=gs.map((g,i)=>{const R=sum(rk.slice(o,o+g.length));o+=g.length;H+=R*R/g.length;return[lab(+a.g,keys[i]),g.length,fmt(R/g.length,2)]});
+  H=12/(N*(N+1))*H-3*(N+1);H/=1-tieSum(all)/(N*N*N-N);const p=pChi(H,gs.length-1);
+  show("اختبار كروسكال-واليس",tbl(["المجموعة","N","متوسط الرتب"],rows2)+tbl(["H","df","p"],[[fmt(H),gs.length-1,fp(p)]]))}
+specs.mw={t:"اختبار مان-ويتني (لا معلمي)",f:[["y","المتغير التابع",numO],["g","متغير التجميع (قيمتان)",catO]],run:runMW};
+specs.kw={t:"اختبار كروسكال-واليس (لا معلمي)",f:[["y","المتغير التابع",numO],["g","العامل (المجموعات)",catO]],run:runKW};
+
+init();
+</script>
+</body>
+</html>
