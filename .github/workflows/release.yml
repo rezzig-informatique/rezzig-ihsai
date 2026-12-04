@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 18
       - name: Install
         run: npm install
       - name: Build portable exe
@@ -39,5 +39,5 @@ jobs:
           else
             gh release create "${{ github.ref_name }}" dist/Ihsai-*-portable.exe dist/SHA256SUMS.txt src/index.html \
               --title "Ihsai ${{ github.ref_name }}" --prerelease \
-              --notes "Beta. Portable Windows exe (no install). Also src/index.html: the same program as a single file you can open in Chrome or Edge. Unsigned exe: Windows SmartScreen may warn, choose More info then Run anyway."
+              --notes "Beta. Runs on Windows 7 SP1, 8, 10 and 11 (built with Electron 22.3, the last Electron with Windows 7/8 support; its Chromium 108 no longer gets security patches, so do not open untrusted web content with it; the program only opens local files). Portable Windows exe (no install). Also src/index.html: the same program as a single file you can open in Chrome or Edge. Unsigned exe: Windows SmartScreen may warn, choose More info then Run anyway."
           fi
