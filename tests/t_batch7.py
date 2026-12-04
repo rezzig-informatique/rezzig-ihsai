@@ -1,0 +1,15 @@
+import numpy as np,pandas as pd,sys,scipy.stats as st
+sys.path.insert(0,'.')
+from jx import js
+rng=np.random.default_rng(2)
+def ok(n,c):print("PASS" if c else "FAIL",n)
+df=pd.DataFrame({"y":np.r_[rng.normal(0,1,40),rng.normal(1,1,40)],"g":["a"]*40+["b"]*40,"x":rng.normal(0,1,80)})
+df["z"]=(df.y+rng.normal(0,1,80)>.5).astype(int)
+r=js("runAssume({y:0,g:1});return LAST",df)
+ok("assume shapiro a",abs(r["groups"][0]["p"]-st.shapiro(df.y[:40]).pvalue)<1e-3)
+ok("assume levene",abs(r["levene"]["p"]-st.levene(df.y[:40],df.y[40:],center="median").pvalue)<1e-6)
+ok("assume recommendation "+r["recommendation"],"T" in r["recommendation"] or "مان" in r["recommendation"])
+h=js("runReg2({y:0,x:[2]});return document.querySelector('#out .interp')?document.querySelector('#out .interp').textContent:'NONE'",df);ok("interp reg: "+h[:90],"التفسير" in h and "R²" in h)
+h=js("runLogit({y:3,cov:[0],fac:[]});return document.querySelector('#out .interp')?document.querySelector('#out .interp').textContent:'NONE'",df);ok("interp logit: "+h[:90],"Nagelkerke" in h)
+h=js("AUTOINT=false;runReg2({y:0,x:[2]});return !document.querySelector('#out .interp')",df);ok("interp off",h)
+h=js("runReg2({y:0,x:[2]});runAssume({y:0,g:null});return document.querySelectorAll('#out .blk').length",df);ok("two blocks",h==2)

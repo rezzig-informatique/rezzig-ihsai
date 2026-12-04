@@ -1,0 +1,25 @@
+import numpy as np,pandas as pd,sys,scipy.stats as st
+sys.path.insert(0,'.')
+from jx import js
+rng=np.random.default_rng(3)
+def ok(n,c):print("PASS" if c else "FAIL",n)
+df=pd.DataFrame({"a":[1,2,3,4,5,6],"b":[10,20,30,40,50,60.],"g":["x","y","x","y","x","y"],"w":[1,2,1,2,1,2]})
+d=lambda code:js(code,df)
+r=d("specs.compute.run({tn:'c',ex:'(a+b)/2 + SQRT(16) - 2**2',cond:''});return rows.map(r=>r[cols.length-1])");ok("compute arith "+str(r),[float(x) for x in r]==[(a+b)/2 for a,b in zip(df.a,df.b)])
+r=d("specs.compute.run({tn:'c',ex:'IF(a>3,\"hi\",\"lo\")',cond:''});return rows.map(r=>r[cols.length-1])");ok("compute IF str "+str(r),r==["lo","lo","lo","hi","hi","hi"])
+r=d("specs.compute.run({tn:'c',ex:'MEAN(a,b)*(a<4)',cond:'a<>2'});return rows.map(r=>r[cols.length-1])");ok("compute cond "+str(r),r[1]=="" and float(r[0])==5.5 and float(r[5])==0)
+r=d("specs.compute.run({tn:'c',ex:'-a^2 + 1 & 0',cond:''});return rows.map(r=>r[cols.length-1])");print(r)
+r=d("specs.select.run({ex:'a>2 & g=\"x\"',del:false});const k=effRows().length;specs.select.run({ex:'',del:false});return [k,effRows().length]");ok("select "+str(r),r==[2,6])
+r=d("specs.sort.run({y:0,o:'d'});return rows.map(r=>r[0])");ok("sort desc "+str(r),r==["6","5","4","3","2","1"])
+r=d("specs.recode.run({src:0,tn:'rc',rules:'1,2=1 ; 3 thru 5=2 ; ELSE=9'});return rows.map(r=>r[cols.length-1])");ok("recode "+str(r),r==["1","1","2","2","2","9"])
+r=d("specs.recode.run({src:0,tn:'',rules:'lo thru 2=0 ; 5 thru hi=1'});return rows.map(r=>r[0])");ok("recode same "+str(r),r==["0","0","3","4","1","1"])
+r=d("specs.recode.run({src:2,tn:'n',rules:'x=1 ; y=2'});return rows.map(r=>r[cols.length-1])");ok("recode str "+str(r),r==["1","2","1","2","1","2"])
+r=d("specs.rank.run({y:1,o:'d'});return rows.map(r=>r[cols.length-1])");ok("rank "+str(r),r==["6","5","4","3","2","1"])
+# weight: frequency-weighted mean == numpy weighted
+r=d("WCOL=3;const rows2=effRows();const x=rows2.map(r=>+r[0]);return [rows2.length,x.reduce((p,q)=>p+q)/x.length]");ok("weight %s"%r,r[0]==9 and abs(r[1]-np.average(df.a,weights=df.w))<1e-12)
+# split
+r=d("SPLIT=2;runWrapped(specs.desc,{v:[0]});return Object.keys(LAST).map(k=>LAST[k]===undefined?k:k)");print("split keys",r)
+r=d("SPLIT=2;runWrapped(specs.ttest,{y:0,g:null});return document.querySelectorAll('#out .blk h3').length+'|'+[...document.querySelectorAll('#out .blk h3')].map(h=>h.textContent).join('/')");print(r)
+r=d("specs.delvars.run({v:[1]});return cols.map(c=>c.name)");ok("delvars "+str(r),r==["a","g","w"])
+r=d("try{compileExpr('a+');return 'no error'}catch(e){return e.message}");print("syntax err msg:",r)
+r=d("try{compileExpr('zzz+1');return 'no error'}catch(e){return e.message}");print(r)
