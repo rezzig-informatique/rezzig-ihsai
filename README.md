@@ -45,3 +45,6 @@ Free statistics program with a full Arabic (right-to-left) interface for Windows
 
 ### License
 MIT, see [LICENSE](LICENSE).
+
+## Windows versions / نسخ ويندوز
+The portable exe is built with Electron 22.3 (Chromium 108, the last Electron line that supports Windows 7 and 8): it targets Windows 7 SP1, 8, 8.1, 10 and 11 (x64). Limits: Windows 7 needs Service Pack 1; Chromium 108 no longer receives security patches, so the program only opens local data files and never browses the web. The code is checked to compile for Chrome 108 (esbuild target); the exe itself has not been run on Windows 7 by the author.
