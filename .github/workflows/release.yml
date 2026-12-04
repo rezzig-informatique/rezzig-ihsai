@@ -1,4 +1,4 @@
-name: Build Windows exe
+name: Build Windows exe (Win7 and Win10/11)
 on:
   workflow_dispatch:
   push:
@@ -8,11 +8,25 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: win7
+            node: 18
+            use_win7_package: true
+          - target: win10-11
+            node: 20
+            use_win7_package: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: ${{ matrix.node }}
+      - name: Use the Windows 7 package file (Electron 22.3.27)
+        if: matrix.use_win7_package
+        shell: bash
+        run: cp package.win7.json package.json
       - name: Install
         run: npm install
       - name: Build portable exe
@@ -21,23 +35,31 @@ jobs:
         shell: bash
         run: |
           cd dist
-          sha256sum Ihsai-*-portable.exe | tee SHA256SUMS.txt
+          sha256sum Ihsai-*-portable.exe Ihsai-*-x64.exe 2>/dev/null | tee SHA256SUMS-${{ matrix.target }}.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ihsai-windows
+          name: ihsai-${{ matrix.target }}
           path: |
-            dist/Ihsai-*-portable.exe
-            dist/SHA256SUMS.txt
-      - name: Publish release (tags only)
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: bash
+            dist/Ihsai-*-x64.exe
+            dist/SHA256SUMS-${{ matrix.target }}.txt
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            gh release upload "${{ github.ref_name }}" dist/Ihsai-*-portable.exe dist/SHA256SUMS.txt src/index.html --clobber
+            gh release upload "${{ github.ref_name }}" artifacts/Ihsai-*-win7-x64.exe artifacts/Ihsai-*-win10-11-x64.exe artifacts/SHA256SUMS-*.txt src/index.html --clobber
           else
-            gh release create "${{ github.ref_name }}" dist/Ihsai-*-portable.exe dist/SHA256SUMS.txt src/index.html \
+            gh release create "${{ github.ref_name }}" artifacts/Ihsai-*-win7-x64.exe artifacts/Ihsai-*-win10-11-x64.exe artifacts/SHA256SUMS-*.txt src/index.html \
               --title "Ihsai ${{ github.ref_name }}" --prerelease \
-              --notes "Beta. Runs on Windows 7 SP1, 8, 10 and 11 (built with Electron 22.3, the last Electron with Windows 7/8 support; its Chromium 108 no longer gets security patches, so do not open untrusted web content with it; the program only opens local files). Portable Windows exe (no install). Also src/index.html: the same program as a single file you can open in Chrome or Edge. Unsigned exe: Windows SmartScreen may warn, choose More info then Run anyway."
+              --notes "Beta. Two portable exes (no install): *-win10-11-x64.exe for Windows 10 and 11 (current Electron), *-win7-x64.exe for Windows 7 SP1, 8 and up (Electron 22.3, Chromium 108: no longer receives security patches, the program only opens local files). Also src/index.html: the same program as one file for Chrome or Edge. Unsigned: SmartScreen may warn, choose More info then Run anyway. Not yet tested on a real Windows 7 machine."
           fi
