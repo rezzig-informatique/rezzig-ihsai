@@ -34,6 +34,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/Ihsai-*-portable.exe dist/SHA256SUMS.txt src/index.html \
-            --title "Ihsai ${{ github.ref_name }}" --prerelease \
-            --notes "Beta. Portable Windows exe (no install). Also src/index.html: the same program as a single file you can open in Chrome or Edge. Unsigned exe: Windows SmartScreen may warn, choose More info then Run anyway."
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" dist/Ihsai-*-portable.exe dist/SHA256SUMS.txt src/index.html --clobber
+          else
+            gh release create "${{ github.ref_name }}" dist/Ihsai-*-portable.exe dist/SHA256SUMS.txt src/index.html \
+              --title "Ihsai ${{ github.ref_name }}" --prerelease \
+              --notes "Beta. Portable Windows exe (no install). Also src/index.html: the same program as a single file you can open in Chrome or Edge. Unsigned exe: Windows SmartScreen may warn, choose More info then Run anyway."
+          fi
