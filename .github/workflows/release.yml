@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           cd dist
-          sha256sum Ihsai-*-x64.exe | tee SHA256SUMS-${{ matrix.target }}.txt
+          sha256sum Ihsai-*-portable.exe Ihsai-*-x64.exe 2>/dev/null | tee SHA256SUMS-${{ matrix.target }}.txt
       - uses: actions/upload-artifact@v4
         with:
           name: ihsai-${{ matrix.target }}
@@ -56,10 +56,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            gh release upload "${{ github.ref_name }}" artifacts/Ihsai-*-win7-x64.exe artifacts/Ihsai-*-win10-11-x64.exe artifacts/SHA256SUMS-*.txt src/index.html --clobber
-          else
-            gh release create "${{ github.ref_name }}" artifacts/Ihsai-*-win7-x64.exe artifacts/Ihsai-*-win10-11-x64.exe artifacts/SHA256SUMS-*.txt src/index.html \
-              --title "Ihsai ${{ github.ref_name }}" --prerelease \
-              --notes "Beta. Two portable exes (no install): *-win10-11-x64.exe for Windows 10 and 11 (current Electron), *-win7-x64.exe for Windows 7 SP1, 8 and up (Electron 22.3, Chromium 108: no longer receives security patches, the program only opens local files). Also src/index.html: the same program as one file for Chrome or Edge. Unsigned: SmartScreen may warn, choose More info then Run anyway. Not yet tested on a real Windows 7 machine."
-          fi
+          gh release upload "${{ github.ref_name }}" artifacts/Ihsai-*-win7-x64.exe artifacts/Ihsai-*-win10-11-x64.exe artifacts/SHA256SUMS-*.txt src/index.html --clobber 2>/dev/null || \
+          gh release create "${{ github.ref_name }}" artifacts/Ihsai-*-win7-x64.exe artifacts/Ihsai-*-win10-11-x64.exe artifacts/SHA256SUMS-*.txt src/index.html \
+            --title "Ihsai ${{ github.ref_name }}" --prerelease \
+            --notes "Beta. Two portable exes (no install): *-win10-11-x64.exe for Windows 10 and 11 (current Electron), *-win7-x64.exe for Windows 7 SP1, 8 and up (Electron 22.3, Chromium 108: no longer receives security patches, the program only opens local files). Also src/index.html: the same program as one file for Chrome or Edge. Unsigned: SmartScreen may warn, choose More info then Run anyway. Not yet tested on a real Windows 7 machine."
