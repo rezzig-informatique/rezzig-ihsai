@@ -1,7 +1,7 @@
 {
   "name": "ihsai",
   "productName": "Ihsai",
-  "version": "0.5.1",
+  "version": "0.10.1",
   "description": "إحصائي: free statistics program with an Arabic interface (SPSS .sav, Excel, CSV). Windows 10/11 build.",
   "main": "main.js",
   "license": "MIT",

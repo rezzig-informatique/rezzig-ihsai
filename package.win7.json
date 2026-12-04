@@ -1,7 +1,7 @@
 {
   "name": "ihsai",
   "productName": "Ihsai",
-  "version": "0.5.1",
+  "version": "0.10.1",
   "description": "إحصائي: free statistics program with an Arabic interface. Windows 7 SP1/8/10/11 build (Electron 22.3 = Chromium 108).",
   "main": "main.js",
   "license": "MIT",
