@@ -1,0 +1,1 @@
+{ "appId": "dz.rezzig.ihsai", "appName": "Ihsai", "webDir": "apk-web", "server": { "androidScheme": "https" }, "android": { "allowMixedContent": false } }
